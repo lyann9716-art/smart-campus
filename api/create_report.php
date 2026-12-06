@@ -3,10 +3,13 @@
 declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
+require __DIR__ . '/photo_upload.php';
 require_method('POST');
-$body = read_json_body();
+$contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+$body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
 $facilityId = trim((string) ($body['id_fasilitas'] ?? ''));
 $description = trim((string) ($body['deskripsi'] ?? ''));
+$urgency = trim((string) ($body['urgensi'] ?? 'Sedang'));
 
 if ($facilityId === '' || strlen($facilityId) > 10) {
     json_response(['error' => 'Pilih fasilitas yang akan dilaporkan.'], 422);
@@ -14,8 +17,12 @@ if ($facilityId === '' || strlen($facilityId) > 10) {
 if ($description === '' || mb_strlen($description) > 5000) {
     json_response(['error' => 'Deskripsi wajib diisi (maksimal 5.000 karakter).'], 422);
 }
+if (!in_array($urgency, ['Ringan', 'Sedang', 'Kritis'], true)) {
+    json_response(['error' => 'Tingkat urgensi tidak valid.'], 422);
+}
 
 $pdo = database();
+$photoPath = store_report_photo(isset($_FILES['foto_kerusakan']) ? $_FILES['foto_kerusakan'] : null, 'damage');
 
 try {
     $pdo->beginTransaction();
@@ -23,18 +30,21 @@ try {
 
     $insert = $pdo->prepare(
         "INSERT INTO laporan_kerusakan
-            (id_laporan, deskripsi, status, id_gedung, id_fasilitas, lokasi)
-         SELECT :id_laporan, :deskripsi, 'Menunggu', f.id_gedung, f.id_fasilitas, f.lokasi
+            (id_laporan, deskripsi, status, urgensi, foto_kerusakan, id_gedung, id_fasilitas, lokasi)
+         SELECT :id_laporan, :deskripsi, 'Menunggu', :urgensi, :foto_kerusakan, f.id_gedung, f.id_fasilitas, f.lokasi
          FROM fasilitas_aksesibel f
          WHERE f.id_fasilitas = :id_fasilitas"
     );
     $insert->execute([
         'id_laporan' => $reportId,
         'deskripsi' => $description,
+        'urgensi' => $urgency,
+        'foto_kerusakan' => $photoPath,
         'id_fasilitas' => $facilityId,
     ]);
     if ($insert->rowCount() !== 1) {
         $pdo->rollBack();
+        remove_report_photo($photoPath);
         json_response(['error' => 'Fasilitas tidak ditemukan.'], 404);
     }
 
@@ -46,11 +56,12 @@ try {
 
     json_response([
         'message' => 'Laporan kerusakan berhasil dikirim.',
-        'report' => ['id_laporan' => $reportId, 'status' => 'Menunggu'],
+        'report' => ['id_laporan' => $reportId, 'status' => 'Menunggu', 'urgensi' => $urgency],
     ], 201);
 } catch (PDOException $exception) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
+    remove_report_photo($photoPath);
     report_database_error($exception);
 }

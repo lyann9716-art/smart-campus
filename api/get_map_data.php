@@ -17,7 +17,17 @@ try {
     $facilities = $pdo->query(
         'SELECT f.id_fasilitas, f.jenis_fasilitas, f.kondisi, f.id_gedung,
                 g.nama_gedung, g.fakultas,
-                ST_Latitude(f.lokasi) AS latitude, ST_Longitude(f.lokasi) AS longitude
+                ST_Latitude(f.lokasi) AS latitude, ST_Longitude(f.lokasi) AS longitude,
+                (SELECT r.urgensi
+                 FROM laporan_kerusakan r
+                 WHERE r.id_fasilitas = f.id_fasilitas
+                   AND r.status IN (\'Menunggu\', \'Diproses\')
+                 ORDER BY FIELD(r.urgensi, \'Kritis\', \'Sedang\', \'Ringan\'),
+                          r.jumlah_dukungan DESC
+                 LIMIT 1) AS urgensi,
+                (SELECT COALESCE(SUM(r.jumlah_dukungan), 0)
+                 FROM laporan_kerusakan r
+                 WHERE r.id_fasilitas = f.id_fasilitas) AS jumlah_dukungan
          FROM fasilitas_aksesibel f
          INNER JOIN gedung g ON g.id_gedung = f.id_gedung
          ORDER BY g.nama_gedung, f.jenis_fasilitas'
@@ -32,6 +42,7 @@ try {
     foreach ($facilities as &$facility) {
         $facility['latitude'] = (float) $facility['latitude'];
         $facility['longitude'] = (float) $facility['longitude'];
+        $facility['jumlah_dukungan'] = (int) $facility['jumlah_dukungan'];
     }
     unset($facility);
 

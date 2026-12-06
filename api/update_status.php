@@ -3,8 +3,11 @@
 declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
+require __DIR__ . '/photo_upload.php';
 require_method('POST');
-$body = read_json_body();
+require_admin_api();
+$contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+$body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
 $reportId = trim((string) ($body['id_laporan'] ?? ''));
 $newStatus = trim((string) ($body['status'] ?? ''));
 
@@ -16,6 +19,7 @@ if (!in_array($newStatus, ['Menunggu', 'Diproses', 'Selesai'], true)) {
 }
 
 $pdo = database();
+$repairPhotoPath = null;
 
 try {
     $pdo->beginTransaction();
@@ -38,10 +42,27 @@ try {
         json_response(['error' => 'Status hanya dapat dilanjutkan dari Menunggu ke Diproses, lalu ke Selesai.'], 422);
     }
 
-    $updateReport = $pdo->prepare(
-        'UPDATE laporan_kerusakan SET status = :status WHERE id_laporan = :id_laporan'
-    );
-    $updateReport->execute(['status' => $newStatus, 'id_laporan' => $reportId]);
+    if ($newStatus === 'Selesai') {
+        $repairPhotoPath = store_report_photo(
+            isset($_FILES['foto_perbaikan']) ? $_FILES['foto_perbaikan'] : null,
+            'repair'
+        );
+        $updateReport = $pdo->prepare(
+            'UPDATE laporan_kerusakan
+             SET status = :status, foto_perbaikan = :foto_perbaikan
+             WHERE id_laporan = :id_laporan'
+        );
+        $updateReport->execute([
+            'status' => $newStatus,
+            'foto_perbaikan' => $repairPhotoPath,
+            'id_laporan' => $reportId,
+        ]);
+    } else {
+        $updateReport = $pdo->prepare(
+            'UPDATE laporan_kerusakan SET status = :status WHERE id_laporan = :id_laporan'
+        );
+        $updateReport->execute(['status' => $newStatus, 'id_laporan' => $reportId]);
+    }
 
     if ($newStatus === 'Selesai') {
         $openReports = $pdo->prepare(
@@ -66,10 +87,15 @@ try {
     ]);
     $pdo->commit();
 
-    json_response(['message' => 'Status laporan berhasil diperbarui.', 'status' => $newStatus]);
+    json_response([
+        'message' => 'Status laporan berhasil diperbarui.',
+        'status' => $newStatus,
+        'foto_perbaikan' => $repairPhotoPath,
+    ]);
 } catch (PDOException $exception) {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
+    remove_report_photo($repairPhotoPath);
     report_database_error($exception);
 }

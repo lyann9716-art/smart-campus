@@ -40,6 +40,19 @@ function require_method(string $method): void
     }
 }
 
+function require_admin_api(): void
+{
+    require_once __DIR__ . '/../admin_auth.php';
+    if (!is_admin_authenticated()) {
+        json_response(['error' => 'Silakan masuk sebagai admin terlebih dahulu.'], 401);
+    }
+
+    $csrfToken = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
+    if (!is_valid_admin_csrf_token($csrfToken)) {
+        json_response(['error' => 'Token keamanan tidak valid. Muat ulang halaman admin dan coba lagi.'], 403);
+    }
+}
+
 function read_json_body(): array
 {
     $rawBody = file_get_contents('php://input');

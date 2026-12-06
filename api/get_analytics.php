@@ -34,12 +34,44 @@ try {
 
     $reports = $pdo->query(
         'SELECT r.id_laporan, r.deskripsi, r.status, r.waktu_lapor,
+                r.urgensi, r.jumlah_dukungan, r.foto_kerusakan, r.foto_perbaikan,
                 f.id_fasilitas, f.jenis_fasilitas,
                 g.id_gedung, g.nama_gedung
          FROM laporan_kerusakan r
          INNER JOIN fasilitas_aksesibel f ON f.id_fasilitas = r.id_fasilitas
          INNER JOIN gedung g ON g.id_gedung = r.id_gedung
          ORDER BY FIELD(r.status, \'Menunggu\', \'Diproses\', \'Selesai\'), r.waktu_lapor DESC'
+    )->fetchAll();
+
+    $priorityBuildings = $pdo->query(
+        "SELECT g.id_gedung, g.nama_gedung, g.fakultas,
+                COUNT(*) AS menunggu,
+                SUM(CASE r.urgensi
+                    WHEN 'Kritis' THEN 5
+                    WHEN 'Sedang' THEN 3
+                    ELSE 1
+                END + r.jumlah_dukungan) AS priority_score
+         FROM laporan_kerusakan r
+         INNER JOIN gedung g ON g.id_gedung = r.id_gedung
+         WHERE r.status = 'Menunggu'
+         GROUP BY g.id_gedung, g.nama_gedung, g.fakultas
+         ORDER BY priority_score DESC, menunggu DESC, g.nama_gedung"
+    )->fetchAll();
+    $priorityReports = $pdo->query(
+        "SELECT r.id_laporan, r.deskripsi, r.urgensi, r.jumlah_dukungan,
+                g.nama_gedung, f.jenis_fasilitas,
+                CASE r.urgensi
+                    WHEN 'Kritis' THEN 5
+                    WHEN 'Sedang' THEN 3
+                    ELSE 1
+                END + r.jumlah_dukungan AS priority_score
+         FROM laporan_kerusakan r
+         INNER JOIN gedung g ON g.id_gedung = r.id_gedung
+         INNER JOIN fasilitas_aksesibel f ON f.id_fasilitas = r.id_fasilitas
+         WHERE r.status = 'Menunggu'
+         ORDER BY priority_score DESC, FIELD(r.urgensi, 'Kritis', 'Sedang', 'Ringan'),
+                  r.waktu_lapor ASC
+         LIMIT 10"
     )->fetchAll();
 
     foreach ($buildings as &$building) {
@@ -55,11 +87,20 @@ try {
     foreach (['total_laporan', 'laporan_selesai'] as $key) {
         $reportTotals[$key] = (int) $reportTotals[$key];
     }
-
-    $pendingBuildings = array_values(array_filter(
-        $buildings,
-        static fn (array $building): bool => $building['menunggu'] > 0
-    ));
+    foreach ($priorityBuildings as &$building) {
+        $building['menunggu'] = (int) $building['menunggu'];
+        $building['priority_score'] = (int) $building['priority_score'];
+    }
+    unset($building);
+    foreach ($priorityReports as &$report) {
+        $report['jumlah_dukungan'] = (int) $report['jumlah_dukungan'];
+        $report['priority_score'] = (int) $report['priority_score'];
+    }
+    unset($report);
+    foreach ($reports as &$report) {
+        $report['jumlah_dukungan'] = (int) $report['jumlah_dukungan'];
+    }
+    unset($report);
 
     json_response([
         'summary' => [
@@ -79,7 +120,8 @@ try {
                 : 0,
         ],
         'buildings' => $buildings,
-        'priority_buildings' => $pendingBuildings,
+        'priority_buildings' => $priorityBuildings,
+        'priority_reports' => $priorityReports,
         'reports' => $reports,
     ]);
 } catch (PDOException $exception) {

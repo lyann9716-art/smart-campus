@@ -44,15 +44,15 @@ VALUES ('G05', 'Gedung Perpustakaan Terpadu', 'Universitas Bangka Belitung',
 
 INSERT INTO fasilitas_aksesibel (id_fasilitas, jenis_fasilitas, kondisi, id_gedung, lokasi)
 VALUES
-    ('F05', 'Toilet Difabel', 'Rusak', 'G01', ST_SRID(POINT(106.078180, -2.069250), 4326)),
-    ('F06', 'Guiding Block', 'Baik', 'G01', ST_SRID(POINT(106.078250, -2.069310), 4326)),
+    ('F05', 'Toilet Difabel', 'Baik', 'G01', ST_SRID(POINT(106.078180, -2.069250), 4326)),
+    ('F06', 'Guiding Block', 'Rusak', 'G01', ST_SRID(POINT(106.078250, -2.069310), 4326)),
     ('F07', 'Parkir Khusus', 'Baik', 'G01', ST_SRID(POINT(106.078020, -2.069180), 4326)),
     ('F08', 'Ramp Kursi Roda', 'Baik', 'G05', ST_SRID(POINT(106.079080, -2.068720), 4326));
 
 INSERT INTO laporan_kerusakan
     (id_laporan, deskripsi, waktu_lapor, status, id_gedung, id_fasilitas, lokasi)
 VALUES
-    ('R04', 'Permukaan ubin guiding block terangkat.', '2026-10-25 08:20:00', 'Menunggu', 'G01', 'F05', ST_SRID(POINT(106.078180, -2.069250), 4326)),
+    ('R04', 'Permukaan ubin guiding block terangkat.', '2026-10-25 08:20:00', 'Menunggu', 'G01', 'F06', ST_SRID(POINT(106.078250, -2.069310), 4326)),
     ('R05', 'Marka parkir khusus telah diperbarui.', '2026-10-20 14:00:00', 'Selesai', 'G04', 'F04', ST_SRID(POINT(106.076890, -2.070560), 4326)),
     ('R06', 'Saluran air di sisi ramp tersumbat.', '2026-10-26 09:10:00', 'Menunggu', 'G01', 'F01', ST_SRID(POINT(106.078120, -2.069230), 4326));
 
