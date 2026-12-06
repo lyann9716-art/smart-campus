@@ -27,7 +27,8 @@ try {
                  LIMIT 1) AS urgensi,
                 (SELECT COALESCE(SUM(r.jumlah_dukungan), 0)
                  FROM laporan_kerusakan r
-                 WHERE r.id_fasilitas = f.id_fasilitas) AS jumlah_dukungan
+                 WHERE r.id_fasilitas = f.id_fasilitas
+                   AND r.status IN (\'Menunggu\', \'Diproses\')) AS jumlah_dukungan
          FROM fasilitas_aksesibel f
          INNER JOIN gedung g ON g.id_gedung = f.id_gedung
          ORDER BY g.nama_gedung, f.jenis_fasilitas'

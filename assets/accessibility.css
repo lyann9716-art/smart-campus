@@ -1,0 +1,96 @@
+.accessibility-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+}
+
+.accessibility-toolbar button {
+    min-height: 34px;
+    border: 1px solid #cbd9dc;
+    border-radius: 8px;
+    padding: 5px 9px;
+    color: #155e59;
+    background: #fff;
+    font: 700 12px "DM Sans", sans-serif;
+    cursor: pointer;
+}
+
+.accessibility-toolbar button[aria-pressed="true"] {
+    border-color: #087e78;
+    background: #e7f5f2;
+}
+
+.accessibility-toolbar button:focus-visible {
+    outline: 3px solid #f0b429;
+    outline-offset: 2px;
+}
+
+.high-contrast {
+    background: #fff !important;
+    color: #000 !important;
+    --ink: #000;
+    --muted: #111;
+    --line: #000;
+}
+
+body.high-contrast .card,
+body.high-contrast dialog,
+body.high-contrast .bg-white,
+body.high-contrast [class*="bg-"] {
+    border-color: #000 !important;
+    background-color: #fff !important;
+    background-image: none !important;
+    box-shadow: none !important;
+}
+
+body.high-contrast :not(.leaflet-tile):not(.building-marker):not(.facility-marker) {
+    color: #000 !important;
+}
+
+body.high-contrast .muted,
+body.high-contrast .eyebrow,
+body.high-contrast th,
+body.high-contrast td {
+    color: #111 !important;
+}
+
+body.high-contrast button:not(.leaflet-control-zoom-in):not(.leaflet-control-zoom-out),
+body.high-contrast .primary-btn,
+body.high-contrast .location-control {
+    border: 2px solid #000 !important;
+    background: #000 !important;
+    color: #ff0 !important;
+}
+
+body.high-contrast a {
+    color: #003b00 !important;
+    text-decoration: underline;
+}
+
+body.high-contrast .primary-btn,
+body.high-contrast a.primary-btn {
+    background: #000 !important;
+    color: #ff0 !important;
+}
+
+body.high-contrast input,
+body.high-contrast select,
+body.high-contrast textarea {
+    border: 2px solid #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+}
+
+body.high-contrast .leaflet-popup-content-wrapper,
+body.high-contrast .leaflet-popup-tip,
+body.high-contrast .leaflet-control {
+    border: 2px solid #000;
+    background: #fff;
+    color: #000;
+}
+
+body.high-contrast .toast {
+    background: #000 !important;
+    color: #ff0 !important;
+}

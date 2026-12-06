@@ -10,12 +10,16 @@ $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
 $body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
 $reportId = trim((string) ($body['id_laporan'] ?? ''));
 $newStatus = trim((string) ($body['status'] ?? ''));
+$adminNote = trim((string) ($body['catatan_admin'] ?? ''));
 
 if ($reportId === '' || strlen($reportId) > 10) {
     json_response(['error' => 'ID laporan tidak valid.'], 422);
 }
 if (!in_array($newStatus, ['Menunggu', 'Diproses', 'Selesai'], true)) {
     json_response(['error' => 'Status laporan tidak valid.'], 422);
+}
+if (mb_strlen($adminNote, 'UTF-8') > 500) {
+    json_response(['error' => 'Catatan admin maksimal 500 karakter.'], 422);
 }
 
 $pdo = database();
@@ -49,20 +53,44 @@ try {
         );
         $updateReport = $pdo->prepare(
             'UPDATE laporan_kerusakan
-             SET status = :status, foto_perbaikan = :foto_perbaikan
+             SET status = :status,
+                 foto_perbaikan = :foto_perbaikan,
+                 completed_at = CURRENT_TIMESTAMP,
+                 catatan_admin = COALESCE(NULLIF(:catatan_admin, \'\'), catatan_admin)
              WHERE id_laporan = :id_laporan'
         );
         $updateReport->execute([
             'status' => $newStatus,
             'foto_perbaikan' => $repairPhotoPath,
+            'catatan_admin' => $adminNote,
             'id_laporan' => $reportId,
         ]);
     } else {
         $updateReport = $pdo->prepare(
-            'UPDATE laporan_kerusakan SET status = :status WHERE id_laporan = :id_laporan'
+            'UPDATE laporan_kerusakan
+             SET status = :status,
+                 catatan_admin = COALESCE(NULLIF(:catatan_admin, \'\'), catatan_admin)
+             WHERE id_laporan = :id_laporan'
         );
-        $updateReport->execute(['status' => $newStatus, 'id_laporan' => $reportId]);
+        $updateReport->execute([
+            'status' => $newStatus,
+            'catatan_admin' => $adminNote,
+            'id_laporan' => $reportId,
+        ]);
     }
+
+    $log = $pdo->prepare(
+        'INSERT INTO report_logs
+            (id_laporan, status_lama, status_baru, catatan_admin, id_admin)
+         VALUES (:id_laporan, :status_lama, :status_baru, NULLIF(:catatan_admin, \'\'), :id_admin)'
+    );
+    $log->execute([
+        'id_laporan' => $reportId,
+        'status_lama' => $report['status'],
+        'status_baru' => $newStatus,
+        'catatan_admin' => $adminNote,
+        'id_admin' => (int) $_SESSION['admin_id'],
+    ]);
 
     if ($newStatus === 'Selesai') {
         $openReports = $pdo->prepare(
@@ -91,6 +119,7 @@ try {
         'message' => 'Status laporan berhasil diperbarui.',
         'status' => $newStatus,
         'foto_perbaikan' => $repairPhotoPath,
+        'catatan_admin' => $adminNote,
     ]);
 } catch (PDOException $exception) {
     if ($pdo->inTransaction()) {

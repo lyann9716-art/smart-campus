@@ -48,6 +48,12 @@ try {
         json_response(['error' => 'Fasilitas tidak ditemukan.'], 404);
     }
 
+    $initialLog = $pdo->prepare(
+        "INSERT INTO report_logs (id_laporan, status_lama, status_baru)
+         VALUES (:id_laporan, NULL, 'Menunggu')"
+    );
+    $initialLog->execute(['id_laporan' => $reportId]);
+
     $updateFacility = $pdo->prepare(
         "UPDATE fasilitas_aksesibel SET kondisi = 'Rusak' WHERE id_fasilitas = :id_fasilitas"
     );

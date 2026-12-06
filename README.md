@@ -15,9 +15,10 @@ Prototipe pemetaan fasilitas aksesibel Universitas Bangka Belitung dengan PHP na
 2. Jalankan Apache dan MySQL dari XAMPP/Laragon.
 3. Buka phpMyAdmin (`http://localhost/phpmyadmin`), pilih **Import**, lalu impor `smart-campus/sql/smart_kampus_db.sql`. Skrip membuat database `smart_kampus_db` dan memuat data contoh UBB. Jika database telah lebih dulu diimpor dari dump SQL lampiran proyek, jalankan `smart-campus/sql/migrate_attached_dump.sql` satu kali untuk melengkapi relasi dan sampel datanya; migrasi mempertahankan laporan yang sudah ada.
 4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql`. Migrasi ini aman dijalankan ulang; ia menambahkan kolom yang belum ada, membuat tabel yang diperlukan, menyiapkan akun admin, dan membetulkan relasi R04.
-5. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
-6. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
-7. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
+5. Jalankan `smart-campus/sql/upgrade_v2.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan waktu penyelesaian dan catatan admin serta membuat tabel riwayat status.
+6. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
+7. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
+8. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
 
 Untuk nama folder repository yang berbeda, sesuaikan segmen URL setelah `localhost`.
 
@@ -37,9 +38,11 @@ Semua endpoint mengembalikan JSON dan berada di bawah `smart-campus/api/`.
 | `GET get_map_data.php` | Data gedung dan fasilitas untuk peta |
 | `GET radius_search.php?id_gedung=G01&radius=50` | Fasilitas di dalam radius meter, diurutkan dengan jarak `ST_Distance_Sphere` |
 | `GET get_analytics.php` | KPI, rekap gedung, prioritas berbobot urgensi/dukungan, dan daftar laporan publik |
+| `GET report_details.php?id_laporan=R01` | Detail publik, foto, catatan, dan riwayat status laporan |
 | `POST create_report.php` | Buat laporan dengan `multipart/form-data`: `id_fasilitas`, `deskripsi`, `urgensi`, dan opsional `foto_kerusakan` |
 | `POST support_report.php` | Dukung laporan; satu dukungan per laporan untuk token browser yang tersimpan di `localStorage` |
-| `POST update_status.php` | Endpoint khusus admin; membutuhkan sesi admin dan token CSRF. Foto perbaikan opsional saat status menjadi `Selesai`. |
+| `POST update_status.php` | Endpoint khusus admin; membutuhkan sesi admin dan token CSRF. Catatan admin opsional di tiap transisi, foto perbaikan opsional saat status menjadi `Selesai`. |
+| `GET/POST/PUT/DELETE facilities.php` | CRUD fasilitas khusus admin; semua permintaan memerlukan sesi admin dan token CSRF. |
 
 Status bergerak berurutan dari **Menunggu** ke **Diproses**, lalu **Selesai**. Endpoint pembaruan status dilindungi login admin; pengunjung publik hanya dapat melihat laporan, mengirim laporan, dan mendukung laporan. Skor prioritas laporan menunggu adalah bobot urgensi (`Ringan` 1, `Sedang` 3, `Kritis` 5) ditambah jumlah dukungan. Membuat laporan menandai fasilitas sebagai **Rusak**; fasilitas kembali **Baik** setelah semua laporan terbuka untuk fasilitas tersebut selesai.
 
@@ -53,6 +56,9 @@ Koordinat seed memakai `ST_SRID(POINT(longitude, latitude), 4326)`. Respons peta
 2. Kirim laporan dengan urgensi berbeda dan coba unggah foto JPG/PNG/WebP di bawah 2 MB. Periksa laporan baru, urgensi, dan dukungan pada tabel publik.
 3. Klik **Dukung** dua kali atau buka situs pada tab browser lain: dukungan kedua untuk laporan yang sama harus ditolak. Laporan berstatus **Selesai** (misalnya R05) harus memiliki tombol dukungan nonaktif.
 4. Buka `admin.php`, masuk dengan kredensial lokal, lalu cari/filter laporan, buka detail foto, lanjutkan status, dan tandai laporan selesai dengan atau tanpa foto perbaikan.
-5. Coba panggil `api/update_status.php` tanpa sesi admin: endpoint harus menolak permintaan.
+5. Di admin, uji tambah/edit/hapus fasilitas; klik/geser penanda peta untuk koordinat, lalu pastikan fasilitas yang direferensikan laporan tidak dapat dihapus.
+6. Uji filter/search, ekspor CSV (termasuk karakter UTF-8), cetak/simpan PDF, dan catatan saat transisi status. Detail publik harus menampilkan foto, timeline, serta catatan.
+7. Aktifkan kontras tinggi dan ukuran teks pada kedua halaman, muat ulang, lalu pastikan preferensi tetap aktif. Di peta, uji tautan arah dan toggle heatmap.
+8. Coba panggil `api/update_status.php` dan `api/facilities.php` tanpa sesi admin: endpoint harus menolak permintaan.
 
 Jangan publikasikan akun bawaan sebagai kredensial produksi; tambahkan pengelolaan akun dan kontrol operasional sebelum deployment publik.

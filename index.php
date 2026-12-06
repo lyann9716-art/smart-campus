@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f5f7fb">
     <title>Smart Kampus | UBB</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="assets/accessibility.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -47,6 +48,8 @@
         .bar-fill { height: 100%; min-width: 3px; border-radius: inherit; background: #07867f; }
         .toast { position: fixed; right: 22px; bottom: 22px; z-index: 9999; max-width: 360px; border-radius: 12px; padding: 13px 17px; color: white; background: #203647; box-shadow: 0 12px 30px #15293830; }
         .toast.error { background: #b43e3e; }
+        dialog { width: min(680px, calc(100% - 24px)); max-height: 90vh; overflow: auto; border: 0; border-radius: 18px; padding: 0; box-shadow: 0 20px 70px #15293850; }
+        dialog::backdrop { background: #142b3b80; }
         @media (max-width: 900px) { .shell { padding: 20px 18px 40px; } #map { height: 390px; } }
         @media (max-width: 580px) { .shell { padding: 16px 13px 32px; } #map { height: 350px; } .map-controls { display: grid; grid-template-columns: 1fr 1fr; } }
     </style>
@@ -63,10 +66,19 @@
                 <div class="muted text-xs">Peta aksesibilitas · Universitas Bangka Belitung</div>
             </div>
         </div>
-        <div class="flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
-            <span class="status-dot" style="background:#17a673"></span> Pemantauan fasilitas kampus
+        <div class="flex flex-wrap items-center justify-end gap-3">
+            <div class="accessibility-toolbar" aria-label="Pengaturan aksesibilitas">
+                <button type="button" data-accessibility-contrast aria-pressed="false">Kontras tinggi</button>
+                <button type="button" data-text-scale="90" aria-label="Perkecil teks" aria-pressed="false">A-</button>
+                <button type="button" data-text-scale="100" aria-label="Ukuran teks normal" aria-pressed="true">A</button>
+                <button type="button" data-text-scale="125" aria-label="Perbesar teks" aria-pressed="false">A+</button>
+                <span class="sr-only" data-accessibility-status aria-live="polite"></span>
+            </div>
+            <div class="flex items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                <span class="status-dot" style="background:#17a673"></span> Pemantauan fasilitas kampus
+            </div>
+            <a href="admin.php" class="soft-btn text-xs no-underline">Panel admin</a>
         </div>
-        <a href="admin.php" class="soft-btn text-xs no-underline">Panel admin</a>
     </header>
 
     <main>
@@ -96,6 +108,7 @@
                         <button class="legend-toggle" type="button" data-toggle-layer="baik" aria-pressed="true"><span class="status-dot" style="background:#198754"></span>Fasilitas baik</button>
                         <button class="legend-toggle" type="button" data-toggle-layer="rusak" aria-pressed="true"><span class="status-dot" style="background:#dc3545"></span>Perlu perbaikan</button>
                         <button class="legend-toggle" type="button" data-toggle-layer="gedung" aria-pressed="true"><span class="status-dot" style="background:#1769aa"></span>Gedung</button>
+                        <button class="legend-toggle" type="button" data-toggle-heatmap aria-pressed="false">Heatmap kerusakan</button>
                     </div>
                 </div>
                 <div class="map-wrap"><div id="map" role="application" aria-label="Peta interaktif gedung dan fasilitas kampus"></div></div>
@@ -179,8 +192,8 @@
                 </div>
                 <div class="table-scroll">
                     <table>
-                        <thead><tr><th>Laporan</th><th>Gedung / fasilitas</th><th>Urgensi</th><th>Waktu</th><th>Status</th><th>Dukungan</th></tr></thead>
-                        <tbody id="reports-table"><tr><td colspan="6" class="text-center text-slate-400">Memuat laporan…</td></tr></tbody>
+                        <thead><tr><th>Laporan</th><th>Gedung / fasilitas</th><th>Urgensi</th><th>Waktu</th><th>Status</th><th>Dukungan</th><th>Detail</th></tr></thead>
+                        <tbody id="reports-table"><tr><td colspan="7" class="text-center text-slate-400">Memuat laporan…</td></tr></tbody>
                     </table>
                 </div>
             </article>
@@ -191,7 +204,24 @@
     </footer>
 </div>
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<dialog id="public-report-dialog" aria-labelledby="public-detail-title">
+    <div class="p-5 sm:p-6">
+        <div class="flex items-start justify-between gap-4">
+            <div><div class="eyebrow text-teal-700">Detail laporan publik</div><h2 id="public-detail-title" class="mt-1 text-xl font-bold">Laporan</h2></div>
+            <button class="soft-btn" type="button" data-close-public-detail>Tutup</button>
+        </div>
+        <p id="public-detail-description" class="mt-3 whitespace-pre-wrap text-sm text-slate-600"></p>
+        <div class="mt-2 text-sm"><span id="public-detail-status" class="font-semibold"></span><span id="public-detail-urgency" class="ml-2"></span></div>
+        <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <section><h3 class="mb-2 text-sm font-bold">Sebelum · kerusakan</h3><div id="public-detail-before" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-400">Tidak ada foto.</div></section>
+            <section><h3 class="mb-2 text-sm font-bold">Sesudah · perbaikan</h3><div id="public-detail-after" class="rounded-xl bg-slate-50 p-3 text-sm text-slate-400">Belum ada foto.</div></section>
+        </div>
+        <section class="mt-5"><h3 class="mb-2 text-sm font-bold">Timeline status dan catatan admin</h3><ol id="public-detail-timeline" class="space-y-3 border-l-2 border-emerald-200 pl-4 text-sm"></ol></section>
+    </div>
+</dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="assets/accessibility.js"></script>
 <script>
 (() => {
     'use strict';
@@ -208,6 +238,7 @@
     let searchCircle = null;
     let userMarker = null;
     let userAccuracyCircle = null;
+    let heatmapLayer = null;
     let mapData = { buildings: [], facilities: [] };
     let analyticsData = null;
 
@@ -244,6 +275,8 @@
     function facilityPopup(facility) {
         const conditionColor = facility.kondisi === 'Baik' ? '#198754' : '#dc3545';
         const urgencyColors = { Ringan: '#198754', Sedang: '#b7791f', Kritis: '#dc3545' };
+        const destination = `${Number(facility.latitude)},${Number(facility.longitude)}`;
+        const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=walking`;
         const urgency = facility.urgensi
             ? `<div style="margin-top:7px"><span style="display:inline-block;border-radius:999px;padding:3px 8px;background:#f1f5f9;color:${urgencyColors[facility.urgensi] || '#667788'};font-size:11px;font-weight:700">Urgensi ${escapeHtml(facility.urgensi)}</span></div>`
             : '';
@@ -254,7 +287,10 @@
             <div style="margin-top:5px;color:#667788">${escapeHtml(facility.nama_gedung)}</div>
             <div style="margin:5px 0 10px;color:${conditionColor}"><span class="status-dot" style="background:${conditionColor}"></span>${escapeHtml(facility.kondisi)}</div>
             ${urgency}${supports}
-            <button type="button" class="soft-btn" data-report-facility="${escapeHtml(facility.id_fasilitas)}">Lapor kerusakan</button></div>`;
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+                <button type="button" class="soft-btn" data-report-facility="${escapeHtml(facility.id_fasilitas)}">Lapor kerusakan</button>
+                <a class="soft-btn" href="${escapeHtml(directionsUrl)}" target="_blank" rel="noopener noreferrer">Arahkan ke Sini</a>
+            </div></div>`;
     }
 
     function drawMap() {
@@ -274,6 +310,40 @@
             }).bindPopup(facilityPopup(facility));
             marker.addTo(facility.kondisi === 'Baik' ? goodFacilityLayer : damagedFacilityLayer);
         });
+    }
+
+    function updateHeatmap() {
+        const button = $('[data-toggle-heatmap]');
+        if (!button) return;
+        const points = mapData.facilities
+            .filter((facility) => facility.urgensi && Number.isFinite(Number(facility.latitude)) && Number.isFinite(Number(facility.longitude)))
+            .map((facility) => {
+                const urgencyWeight = { Ringan: 1, Sedang: 3, Kritis: 5 }[facility.urgensi] || 1;
+                const supportCount = Math.max(0, Number(facility.jumlah_dukungan) || 0);
+                const supportBonus = 0.9 * (1 - 1 / (1 + supportCount / 10));
+                return [Number(facility.latitude), Number(facility.longitude), (urgencyWeight + supportBonus) / 6];
+            });
+        if (typeof L.heatLayer !== 'function') {
+            if (button.getAttribute('aria-pressed') === 'true') {
+                button.setAttribute('aria-pressed', 'false');
+                notify('Heatmap tidak dapat dimuat. Periksa koneksi ke CDN Leaflet.heat.', true);
+            }
+            return;
+        }
+        if (!heatmapLayer) {
+            heatmapLayer = L.heatLayer(points, {
+                radius: 34,
+                blur: 24,
+                maxZoom: 19,
+                gradient: { 0.2: '#22c55e', 0.55: '#facc15', 0.8: '#f97316', 1: '#dc2626' }
+            });
+        }
+        if (button.getAttribute('aria-pressed') === 'true') {
+            if (!map.hasLayer(heatmapLayer)) heatmapLayer.addTo(map);
+            heatmapLayer.setLatLngs(points);
+        } else if (map.hasLayer(heatmapLayer)) {
+            map.removeLayer(heatmapLayer);
+        }
     }
 
     function getBrowserVoteToken() {
@@ -391,7 +461,8 @@
         try {
             const data = await request(`radius_search.php?id_gedung=${encodeURIComponent(buildingId)}&radius=${encodeURIComponent(radius)}`);
             searchCircle = L.circle([data.building.latitude, data.building.longitude], {
-                radius: data.radius_meters, color: '#087e78', weight: 2, fillColor: '#087e78', fillOpacity: 0.09
+                radius: data.radius_meters, color: '#087e78', weight: 2, fillColor: '#087e78', fillOpacity: 0.09,
+                interactive: false
             }).addTo(map);
             map.fitBounds(searchCircle.getBounds(), { padding: [25, 25], maxZoom: 19 });
             summary.textContent = `${data.facilities.length} fasilitas ditemukan dalam radius ${data.radius_meters} m dari ${data.building.nama_gedung}.`;
@@ -416,6 +487,61 @@
             Kritis: 'bg-red-50 text-red-800'
         };
         return `<span class="rounded-full px-2 py-1 text-[11px] font-semibold ${colors[urgency] || 'bg-slate-100 text-slate-700'}">${escapeHtml(urgency)}</span>`;
+    }
+
+    function formatReportDate(value) {
+        if (!value) return 'Waktu perubahan belum tercatat';
+        const date = new Date(String(value).replace(' ', 'T'));
+        return Number.isNaN(date.getTime())
+            ? String(value)
+            : date.toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    function renderPublicPhoto(container, path, emptyMessage) {
+        container.innerHTML = path
+            ? `<a href="${escapeHtml(path)}" target="_blank" rel="noopener noreferrer"><img class="max-h-72 w-full rounded-lg object-contain" src="${escapeHtml(path)}" alt="Bukti foto laporan"></a>`
+            : escapeHtml(emptyMessage);
+    }
+
+    function renderPublicTimeline(report, timeline) {
+        const events = [{
+            status_lama: null,
+            status_baru: 'Laporan dibuat',
+            waktu_perubahan: report.waktu_lapor,
+            catatan_admin: null
+        }].concat(timeline);
+        if (!timeline.length) {
+            events.push({
+                status_lama: null,
+                status_baru: `Status saat ini: ${report.status}`,
+                waktu_perubahan: null,
+                catatan_admin: report.catatan_admin
+            });
+        }
+        $('#public-detail-timeline').innerHTML = events.map((entry) => `
+            <li class="relative pb-2">
+                <span class="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-teal-600"></span>
+                <strong>${escapeHtml(entry.status_lama ? `${entry.status_lama} → ${entry.status_baru}` : entry.status_baru)}</strong>
+                <span class="muted mt-1 block text-xs">${escapeHtml(formatReportDate(entry.waktu_perubahan))}${entry.nama_admin ? ` · ${escapeHtml(entry.nama_admin)}` : ''}</span>
+                ${entry.catatan_admin ? `<p class="mt-1 whitespace-pre-wrap text-slate-600">${escapeHtml(entry.catatan_admin)}</p>` : ''}
+            </li>`).join('');
+    }
+
+    async function showPublicReport(reportId) {
+        try {
+            const data = await request(`report_details.php?id_laporan=${encodeURIComponent(reportId)}`);
+            const report = data.report;
+            $('#public-detail-title').textContent = `${report.id_laporan} · ${report.nama_gedung} · ${report.jenis_fasilitas}`;
+            $('#public-detail-description').textContent = report.deskripsi;
+            $('#public-detail-status').textContent = `Status: ${report.status}`;
+            $('#public-detail-urgency').textContent = `Urgensi: ${report.urgensi}`;
+            renderPublicPhoto($('#public-detail-before'), report.foto_kerusakan, 'Tidak ada foto kerusakan.');
+            renderPublicPhoto($('#public-detail-after'), report.foto_perbaikan, 'Belum ada foto perbaikan.');
+            renderPublicTimeline(report, data.timeline);
+            $('#public-report-dialog').showModal();
+        } catch (error) {
+            notify(error.message, true);
+        }
     }
 
     function renderAnalytics(data) {
@@ -462,14 +588,14 @@
     function renderReports(reports) {
         const tbody = $('#reports-table');
         if (!reports.length) {
-            tbody.innerHTML = '<tr><td colspan="6" class="text-center text-slate-400">Belum ada laporan kerusakan.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-slate-400">Belum ada laporan kerusakan.</td></tr>';
             return;
         }
         const supported = supportedReports();
         tbody.innerHTML = reports.map((report) => {
             const statusClass = report.status === 'Menunggu' ? 'bg-amber-50 text-amber-800' : (report.status === 'Diproses' ? 'bg-sky-50 text-sky-800' : 'bg-emerald-50 text-emerald-800');
             const urgencyClass = report.urgensi === 'Kritis' ? 'bg-red-50 text-red-800' : (report.urgensi === 'Ringan' ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800');
-            const time = new Date(report.waktu_lapor.replace(' ', 'T')).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+            const time = formatReportDate(report.waktu_lapor);
             const photoLink = report.foto_kerusakan
                 ? `<a class="ml-1 text-teal-700 underline" href="${escapeHtml(report.foto_kerusakan)}" target="_blank" rel="noopener noreferrer">Foto</a>`
                 : '';
@@ -484,6 +610,7 @@
                 <td class="whitespace-nowrap text-xs">${escapeHtml(time)}</td>
                 <td><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}">${escapeHtml(report.status)}</span></td>
                 <td><button type="button" class="soft-btn whitespace-nowrap" data-support-report="${escapeHtml(report.id_laporan)}" ${supportDisabled ? 'disabled' : ''} aria-pressed="${hasSupported}">${supportLabel} (${report.jumlah_dukungan})</button></td>
+                <td><button type="button" class="soft-btn whitespace-nowrap" data-public-report-detail="${escapeHtml(report.id_laporan)}">Detail</button></td>
             </tr>`;
         }).join('');
     }
@@ -506,6 +633,7 @@
             ]);
             mapData = mapResponse;
             drawMap();
+            updateHeatmap();
             populateSelectors();
             renderAnalytics(analyticsResponse);
             await searchRadius();
@@ -513,7 +641,7 @@
             notify(error.message, true);
             setStatus($('#radius-summary'), error.message, true);
             $('#building-table').innerHTML = `<tr><td colspan="5" class="text-center text-red-600">${escapeHtml(error.message)}</td></tr>`;
-            $('#reports-table').innerHTML = `<tr><td colspan="6" class="text-center text-red-600">${escapeHtml(error.message)}</td></tr>`;
+            $('#reports-table').innerHTML = `<tr><td colspan="7" class="text-center text-red-600">${escapeHtml(error.message)}</td></tr>`;
         }
     }
 
@@ -533,6 +661,12 @@
             else layer.addTo(map);
             button.setAttribute('aria-pressed', String(!visible));
         });
+    });
+    $('[data-toggle-heatmap]').addEventListener('click', (event) => {
+        const button = event.currentTarget;
+        const enabled = button.getAttribute('aria-pressed') !== 'true';
+        button.setAttribute('aria-pressed', String(enabled));
+        updateHeatmap();
     });
     $('#report-form').addEventListener('submit', async (event) => {
         event.preventDefault();
@@ -563,6 +697,17 @@
     });
 
     document.addEventListener('click', async (event) => {
+        const closeDetailButton = event.target.closest('[data-close-public-detail]');
+        if (closeDetailButton) {
+            $('#public-report-dialog').close();
+            return;
+        }
+        const detailButton = event.target.closest('[data-public-report-detail]');
+        if (detailButton) {
+            await showPublicReport(detailButton.dataset.publicReportDetail);
+            return;
+        }
+
         const reportButton = event.target.closest('[data-report-facility]');
         if (reportButton) {
             $('#facility-select').value = reportButton.dataset.reportFacility;

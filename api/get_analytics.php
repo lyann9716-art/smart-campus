@@ -28,13 +28,20 @@ try {
 
     $reportTotals = $pdo->query(
         "SELECT COUNT(*) AS total_laporan,
-                COALESCE(SUM(status = 'Selesai'), 0) AS laporan_selesai
+                COALESCE(SUM(status = 'Selesai'), 0) AS laporan_selesai,
+                AVG(CASE WHEN status = 'Selesai'
+                              AND completed_at IS NOT NULL
+                              AND completed_at >= waktu_lapor
+                    THEN TIMESTAMPDIFF(SECOND, waktu_lapor, completed_at)
+                    ELSE NULL
+                END) AS rata_rata_waktu_penyelesaian_detik
          FROM laporan_kerusakan"
     )->fetch();
 
     $reports = $pdo->query(
         'SELECT r.id_laporan, r.deskripsi, r.status, r.waktu_lapor,
                 r.urgensi, r.jumlah_dukungan, r.foto_kerusakan, r.foto_perbaikan,
+                r.completed_at, r.catatan_admin,
                 f.id_fasilitas, f.jenis_fasilitas,
                 g.id_gedung, g.nama_gedung
          FROM laporan_kerusakan r
@@ -115,6 +122,9 @@ try {
                 : 0,
             'total_laporan' => $reportTotals['total_laporan'],
             'laporan_selesai' => $reportTotals['laporan_selesai'],
+            'rata_rata_waktu_penyelesaian_detik' => $reportTotals['rata_rata_waktu_penyelesaian_detik'] === null
+                ? null
+                : (float) $reportTotals['rata_rata_waktu_penyelesaian_detik'],
             'tingkat_penyelesaian' => $reportTotals['total_laporan'] > 0
                 ? round($reportTotals['laporan_selesai'] * 100 / $reportTotals['total_laporan'], 1)
                 : 0,
