@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+header('Content-Type: application/json; charset=utf-8');
+header('X-Content-Type-Options: nosniff');
+header('Cache-Control: no-store');
+
+function json_response(array $payload, int $status = 200): never
+{
+    http_response_code($status);
+    echo json_encode(
+        $payload,
+        JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    exit;
+}
+
+function database(): PDO
+{
+    try {
+        $connection = require __DIR__ . '/../config/db.php';
+        if (!$connection instanceof PDO) {
+            throw new RuntimeException('Konfigurasi koneksi basis data tidak valid.');
+        }
+
+        return $connection;
+    } catch (RuntimeException $exception) {
+        error_log('Smart Kampus database unavailable: ' . $exception->getMessage());
+        json_response(['error' => $exception->getMessage()], 503);
+    }
+}
+
+function require_method(string $method): void
+{
+    $actualMethod = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if ($actualMethod !== strtoupper($method)) {
+        header('Allow: ' . strtoupper($method));
+        json_response(['error' => 'Metode permintaan tidak diizinkan.'], 405);
+    }
+}
+
+function read_json_body(): array
+{
+    $rawBody = file_get_contents('php://input');
+    $body = json_decode($rawBody === false ? '' : $rawBody, true);
+    if (!is_array($body)) {
+        json_response(['error' => 'Body permintaan harus berupa JSON yang valid.'], 400);
+    }
+
+    return $body;
+}
+
+function report_database_error(PDOException $exception): never
+{
+    error_log('Smart Kampus database query failed: ' . $exception->getMessage());
+    json_response(['error' => 'Terjadi kesalahan saat mengakses basis data.'], 500);
+}
