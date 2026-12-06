@@ -53,7 +53,7 @@ INSERT INTO gedung (id_gedung, nama_gedung, fakultas, lokasi) VALUES
 INSERT INTO fasilitas_aksesibel (id_fasilitas, jenis_fasilitas, kondisi, id_gedung, lokasi) VALUES
     ('F01', 'Ramp Kursi Roda', 'Rusak', 'G01', ST_SRID(POINT(106.078120, -2.069230), 4326)),
     ('F02', 'Toilet Difabel', 'Rusak', 'G02', ST_SRID(POINT(106.077560, -2.069890), 4326)),
-    ('F03', 'Jalur Pemandu (Guiding Block)', 'Rusak', 'G03', ST_SRID(POINT(106.078560, -2.070120), 4326)),
+    ('F03', 'Guiding Block', 'Rusak', 'G03', ST_SRID(POINT(106.078560, -2.070120), 4326)),
     ('F04', 'Parkir Khusus', 'Baik', 'G04', ST_SRID(POINT(106.076890, -2.070560), 4326)),
     ('F05', 'Toilet Difabel', 'Baik', 'G01', ST_SRID(POINT(106.078180, -2.069250), 4326)),
     ('F06', 'Guiding Block', 'Rusak', 'G01', ST_SRID(POINT(106.078250, -2.069310), 4326)),

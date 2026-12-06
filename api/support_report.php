@@ -18,13 +18,24 @@ if (!preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
 $pdo = database();
 
 try {
-    $report = $pdo->prepare('SELECT id_laporan FROM laporan_kerusakan WHERE id_laporan = :id_laporan');
+    $pdo->beginTransaction();
+    $report = $pdo->prepare(
+        'SELECT status
+         FROM laporan_kerusakan
+         WHERE id_laporan = :id_laporan
+         FOR UPDATE'
+    );
     $report->execute(['id_laporan' => $reportId]);
-    if ($report->fetchColumn() === false) {
+    $reportData = $report->fetch();
+    if ($reportData === false) {
+        $pdo->rollBack();
         json_response(['error' => 'Laporan tidak ditemukan.'], 404);
     }
+    if ($reportData['status'] === 'Selesai') {
+        $pdo->rollBack();
+        json_response(['error' => 'Dukungan untuk laporan yang sudah selesai telah ditutup.'], 409);
+    }
 
-    $pdo->beginTransaction();
     $support = $pdo->prepare(
         'INSERT INTO dukungan_laporan (id_laporan, token_browser_hash)
          VALUES (:id_laporan, :token_browser_hash)'

@@ -62,7 +62,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         * { box-sizing: border-box; }
         body { margin: 0; background: #f5f7fb; color: var(--ink); font-family: "DM Sans", sans-serif; }
         h1, h2, .brand { font-family: Manrope, sans-serif; }
-        .shell { max-width: 1540px; margin: auto; padding: 28px 34px 52px; }
+        .shell { width: 100%; max-width: 1540px; margin: auto; padding: 28px 34px 52px; }
         .brand-mark { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px; color: white; background: #087e78; }
         .card { border: 1px solid var(--line); border-radius: 18px; background: #fff; box-shadow: 0 5px 20px #1c34440a; }
         .muted { color: var(--muted); }
@@ -71,10 +71,11 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         .primary-btn { border-radius: 10px; padding: 10px 15px; color: #fff; background: #087e78; font-weight: 700; }
         .primary-btn:hover { background: #066660; }
         .soft-btn { border: 1px solid #dce8e7; border-radius: 9px; padding: 7px 10px; color: #087e78; background: #f3fbfa; font-size: 12px; font-weight: 700; }
-        .table-scroll { overflow-x: auto; }
-        table { width: 100%; min-width: 900px; border-collapse: collapse; text-align: left; }
-        th { padding: 11px 12px; color: #748394; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
-        td { border-top: 1px solid #edf1f4; padding: 13px 12px; color: #405365; font-size: 13px; vertical-align: middle; }
+        .table-scroll { width: 100%; overflow-x: auto; }
+        table { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+        th { padding: 9px 7px; color: #748394; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+        td { overflow-wrap: anywhere; border-top: 1px solid #edf1f4; padding: 9px 7px; color: #405365; font-size: 12px; vertical-align: middle; }
+        .table-action { max-width: 100%; padding: 6px 7px; line-height: 1.2; white-space: normal; }
         dialog { width: min(620px, calc(100% - 24px)); max-height: 90vh; overflow: auto; border: 0; border-radius: 18px; padding: 0; box-shadow: 0 20px 70px #15293850; }
         dialog::backdrop { background: #142b3b80; }
         .toast { position: fixed; right: 22px; bottom: 22px; z-index: 9999; max-width: 360px; border-radius: 12px; padding: 13px 17px; color: white; background: #203647; box-shadow: 0 12px 30px #15293830; }
@@ -150,8 +151,12 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             </div>
             <div class="table-scroll">
                 <table>
-                    <thead><tr><th>Laporan</th><th>Gedung / fasilitas</th><th>Urgensi</th><th>Dukungan</th><th>Waktu</th><th>Bukti foto</th><th>Status</th><th>Aksi</th></tr></thead>
-                    <tbody id="reports-table"><tr><td colspan="8" class="text-center text-slate-400">Memuat laporan…</td></tr></tbody>
+                    <colgroup>
+                        <col style="width:23%"><col style="width:18%"><col style="width:14%">
+                        <col style="width:13%"><col style="width:8%"><col style="width:11%"><col style="width:13%">
+                    </colgroup>
+                    <thead><tr><th>Laporan</th><th>Gedung / fasilitas</th><th>Prioritas</th><th>Waktu</th><th>Foto</th><th>Status</th><th>Aksi</th></tr></thead>
+                    <tbody id="reports-table"><tr><td colspan="7" class="text-center text-slate-400">Memuat laporan…</td></tr></tbody>
                 </table>
             </div>
         </section>
@@ -253,7 +258,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         });
         const tbody = $('#reports-table');
         if (!filtered.length) {
-            tbody.innerHTML = '<tr><td colspan="8" class="text-center text-slate-400">Tidak ada laporan yang cocok.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-slate-400">Tidak ada laporan yang cocok.</td></tr>';
             return;
         }
         tbody.innerHTML = filtered.map((report) => {
@@ -263,12 +268,11 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             return `<tr>
                 <td><strong class="block text-slate-700">${escapeHtml(report.id_laporan)}</strong><span class="block max-w-[220px] truncate text-xs text-slate-400" title="${escapeHtml(report.deskripsi)}">${escapeHtml(report.deskripsi)}</span></td>
                 <td><strong class="block text-slate-700">${escapeHtml(report.nama_gedung)}</strong><span class="text-xs text-slate-400">${escapeHtml(report.jenis_fasilitas)}</span></td>
-                <td>${urgencyBadge(report.urgensi)}</td>
-                <td class="text-center font-semibold">${report.jumlah_dukungan}</td>
-                <td class="whitespace-nowrap text-xs">${escapeHtml(time)}</td>
+                <td><div class="space-y-1">${urgencyBadge(report.urgensi)}<span class="block text-xs text-slate-500">${report.jumlah_dukungan} dukungan</span></div></td>
+                <td class="text-xs">${escapeHtml(time)}</td>
                 <td><button class="soft-btn" type="button" data-view-report="${escapeHtml(report.id_laporan)}">${hasPhotos ? 'Lihat foto' : 'Detail'}</button></td>
                 <td>${statusBadge(report.status)}</td>
-                <td>${nextStatus ? `<button type="button" class="soft-btn whitespace-nowrap" data-update-report="${escapeHtml(report.id_laporan)}" data-next-status="${nextStatus}">Tandai ${nextStatus}</button>` : '<span class="text-xs text-emerald-700">Selesai</span>'}</td>
+                <td>${nextStatus ? `<button type="button" class="soft-btn table-action" data-update-report="${escapeHtml(report.id_laporan)}" data-next-status="${nextStatus}">Tandai ${nextStatus}</button>` : '<span class="text-xs text-emerald-700">Selesai</span>'}</td>
             </tr>`;
         }).join('');
     }
@@ -279,7 +283,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             reports = data.reports;
             renderReports();
         } catch (error) {
-            $('#reports-table').innerHTML = `<tr><td colspan="8" class="text-center text-red-600">${escapeHtml(error.message)}</td></tr>`;
+            $('#reports-table').innerHTML = `<tr><td colspan="7" class="text-center text-red-600">${escapeHtml(error.message)}</td></tr>`;
         }
     }
 

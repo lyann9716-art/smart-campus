@@ -474,13 +474,16 @@
                 ? `<a class="ml-1 text-teal-700 underline" href="${escapeHtml(report.foto_kerusakan)}" target="_blank" rel="noopener noreferrer">Foto</a>`
                 : '';
             const hasSupported = supported.has(report.id_laporan);
+            const completed = report.status === 'Selesai';
+            const supportDisabled = hasSupported || completed;
+            const supportLabel = completed ? 'Dukungan ditutup' : (hasSupported ? 'Didukung' : 'Dukung');
             return `<tr>
                 <td><strong class="block text-slate-700">${escapeHtml(report.id_laporan)}</strong><span class="block max-w-[230px] truncate text-xs text-slate-400" title="${escapeHtml(report.deskripsi)}">${escapeHtml(report.deskripsi)}${photoLink}</span></td>
                 <td><strong class="block text-slate-700">${escapeHtml(report.nama_gedung)}</strong><span class="text-xs text-slate-400">${escapeHtml(report.jenis_fasilitas)}</span></td>
                 <td><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${urgencyClass}">${escapeHtml(report.urgensi)}</span></td>
                 <td class="whitespace-nowrap text-xs">${escapeHtml(time)}</td>
                 <td><span class="rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}">${escapeHtml(report.status)}</span></td>
-                <td><button type="button" class="soft-btn whitespace-nowrap" data-support-report="${escapeHtml(report.id_laporan)}" ${hasSupported ? 'disabled aria-pressed="true"' : 'aria-pressed="false"'}>${hasSupported ? 'Didukung' : 'Dukung'} (${report.jumlah_dukungan})</button></td>
+                <td><button type="button" class="soft-btn whitespace-nowrap" data-support-report="${escapeHtml(report.id_laporan)}" ${supportDisabled ? 'disabled' : ''} aria-pressed="${hasSupported}">${supportLabel} (${report.jumlah_dukungan})</button></td>
             </tr>`;
         }).join('');
     }

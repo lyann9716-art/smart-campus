@@ -14,7 +14,7 @@ Prototipe pemetaan fasilitas aksesibel Universitas Bangka Belitung dengan PHP na
 1. Letakkan repository di folder web server, misalnya `C:\xampp\htdocs\smart-campus` atau `C:\laragon\www\smart-campus`.
 2. Jalankan Apache dan MySQL dari XAMPP/Laragon.
 3. Buka phpMyAdmin (`http://localhost/phpmyadmin`), pilih **Import**, lalu impor `smart-campus/sql/smart_kampus_db.sql`. Skrip membuat database `smart_kampus_db` dan memuat data contoh UBB. Jika database telah lebih dulu diimpor dari dump SQL lampiran proyek, jalankan `smart-campus/sql/migrate_attached_dump.sql` satu kali untuk melengkapi relasi dan sampel datanya; migrasi mempertahankan laporan yang sudah ada.
-4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql` satu kali. Migrasi ini menambahkan akun admin, foto laporan/perbaikan, tingkat urgensi, dan dukungan. Jangan jalankan ulang migrasi yang sama.
+4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql`. Migrasi ini aman dijalankan ulang; ia menambahkan kolom yang belum ada, membuat tabel yang diperlukan, menyiapkan akun admin, dan membetulkan relasi R04.
 5. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
 6. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
 7. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
@@ -45,13 +45,13 @@ Status bergerak berurutan dari **Menunggu** ke **Diproses**, lalu **Selesai**. E
 
 ## Data spasial
 
-Koordinat seed memakai `ST_SRID(POINT(longitude, latitude), 4326)`. Respons peta mengambil ordinat melalui `ST_Latitude(lokasi)` dan `ST_Longitude(lokasi)`. Data contoh menyediakan empat fasilitas dalam radius 50 meter dari Gedung Babel I (G01). Laporan R04 terhubung ke fasilitas Guiding Block (F06).
+Koordinat seed memakai `ST_SRID(POINT(longitude, latitude), 4326)`. Respons peta mengambil ordinat melalui `ST_Latitude(lokasi)` dan `ST_Longitude(lokasi)`. Data contoh menyediakan empat fasilitas dalam radius 50 meter dari Gedung Babel I (G01). Laporan R04 terhubung ke fasilitas Guiding Block (F06); fasilitas Guiding Block memakai nama yang sama di semua gedung. Data demo membedakan urgensi, misalnya R01 **Kritis** dan R03 **Ringan**.
 
 ## Verifikasi fitur
 
 1. Masuk ke halaman publik, gunakan kontrol **Lokasi saya** (izinkan akses GPS), klik item legenda untuk menyembunyikan/menampilkan marker, lalu cari radius untuk melihat lingkaran dan zoom peta.
 2. Kirim laporan dengan urgensi berbeda dan coba unggah foto JPG/PNG/WebP di bawah 2 MB. Periksa laporan baru, urgensi, dan dukungan pada tabel publik.
-3. Klik **Dukung** dua kali atau buka situs pada tab browser lain: dukungan kedua untuk laporan yang sama pada browser tersebut harus ditolak.
+3. Klik **Dukung** dua kali atau buka situs pada tab browser lain: dukungan kedua untuk laporan yang sama harus ditolak. Laporan berstatus **Selesai** (misalnya R05) harus memiliki tombol dukungan nonaktif.
 4. Buka `admin.php`, masuk dengan kredensial lokal, lalu cari/filter laporan, buka detail foto, lanjutkan status, dan tandai laporan selesai dengan atau tanpa foto perbaikan.
 5. Coba panggil `api/update_status.php` tanpa sesi admin: endpoint harus menolak permintaan.
 
