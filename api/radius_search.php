@@ -5,11 +5,18 @@ declare(strict_types=1);
 require __DIR__ . '/bootstrap.php';
 require_method('GET');
 
-$buildingId = trim((string) ($_GET['id_gedung'] ?? 'G01'));
-$radius = filter_var($_GET['radius'] ?? '50', FILTER_VALIDATE_FLOAT);
-if ($buildingId === '' || $radius === false || $radius < 1 || $radius > 10000) {
-    json_response(['error' => 'Pilih gedung dan radius antara 1 hingga 10.000 meter.'], 400);
+$rawBuildingId = $_GET['id_gedung'] ?? 'G01';
+$rawRadius = $_GET['radius'] ?? '50';
+$buildingId = is_scalar($rawBuildingId) ? trim((string) $rawBuildingId) : '';
+$radius = is_scalar($rawRadius)
+    ? filter_var((string) $rawRadius, FILTER_VALIDATE_FLOAT)
+    : false;
+if ($buildingId === '' || strlen($buildingId) > 10
+    || $radius === false || !is_finite((float) $radius)
+    || $radius < 10 || $radius > 5000) {
+    json_response(['error' => 'Pilih gedung dan radius antara 10 hingga 5.000 meter.'], 400);
 }
+$radius = (float) $radius;
 
 $pdo = database();
 

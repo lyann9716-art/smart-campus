@@ -57,7 +57,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
     <?php endif; ?>
     <title>Admin | Smart Kampus UBB</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="assets/accessibility.css?v=3">
+    <link rel="stylesheet" href="assets/accessibility.css?v=4">
     <?php if (is_admin_authenticated()): ?>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <?php endif; ?>

@@ -13,12 +13,17 @@ function store_report_photo(?array $file, string $kind): ?string
     }
 
     $temporaryPath = (string) ($file['tmp_name'] ?? '');
-    if (!is_uploaded_file($temporaryPath) || (int) ($file['size'] ?? 0) > 2 * 1024 * 1024) {
+    if (!is_uploaded_file($temporaryPath) || !is_file($temporaryPath)) {
+        json_response(['error' => 'Berkas foto tidak valid.'], 422);
+    }
+
+    $fileSize = filesize($temporaryPath);
+    if ($fileSize === false || $fileSize < 1 || $fileSize > 2 * 1024 * 1024) {
         json_response(['error' => 'Foto harus berukuran maksimal 2 MB.'], 422);
     }
 
     $fileInfo = new finfo(FILEINFO_MIME_TYPE);
-    $mimeType = $fileInfo->file($temporaryPath);
+    $mimeType = finfo_file($fileInfo, $temporaryPath);
     $extensions = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
@@ -29,12 +34,15 @@ function store_report_photo(?array $file, string $kind): ?string
     }
 
     $uploadDirectory = __DIR__ . '/../uploads/laporan';
-    if (!is_dir($uploadDirectory) && !mkdir($uploadDirectory, 0750, true) && !is_dir($uploadDirectory)) {
+    if (!is_dir($uploadDirectory) && !@mkdir($uploadDirectory, 0750, true) && !is_dir($uploadDirectory)) {
         json_response(['error' => 'Direktori penyimpanan foto tidak dapat dibuat.'], 500);
+    }
+    if (!is_writable($uploadDirectory)) {
+        json_response(['error' => 'Direktori penyimpanan foto tidak dapat ditulisi.'], 500);
     }
 
     $filename = $kind . '-' . bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
-    if (!move_uploaded_file($temporaryPath, $uploadDirectory . '/' . $filename)) {
+    if (!@move_uploaded_file($temporaryPath, $uploadDirectory . '/' . $filename)) {
         json_response(['error' => 'Foto tidak dapat disimpan.'], 500);
     }
 

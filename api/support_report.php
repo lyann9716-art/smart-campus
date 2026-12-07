@@ -37,9 +37,12 @@ try {
         $pdo->rollBack();
         json_response(['error' => 'Laporan tidak ditemukan.'], 404);
     }
-    if ($reportData['status'] === 'Selesai') {
+    if ($reportData['status'] !== 'Menunggu') {
         $pdo->rollBack();
-        json_response(['error' => 'Dukungan untuk laporan yang sudah selesai telah ditutup.'], 409);
+        $message = $reportData['status'] === 'Diproses'
+            ? 'Laporan sedang diproses; dukungan hanya tersedia untuk laporan yang menunggu.'
+            : 'Dukungan untuk laporan yang sudah selesai telah ditutup.';
+        json_response(['error' => $message, 'code' => 'support_closed'], 409);
     }
 
     $browserTokenHash = hash('sha256', $browserToken);

@@ -44,7 +44,7 @@ body.high-contrast [class*="bg-"] {
     box-shadow: none !important;
 }
 
-body.high-contrast :not(.leaflet-tile):not(.building-marker):not(.facility-marker):not(button):not(.primary-btn) {
+body.high-contrast :not(.leaflet-tile):not(.building-marker):not(.facility-marker):not(button):not(.primary-btn):not(.soft-btn) {
     color: #000 !important;
 }
 

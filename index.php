@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="assets/img/ubb-apple-touch-icon.png?v=3">
     <title>Smart Kampus | UBB</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="assets/accessibility.css?v=3">
+    <link rel="stylesheet" href="assets/accessibility.css?v=4">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -50,8 +50,14 @@
         .building-marker span { transform: rotate(45deg); }
         .legend-toggle { border: 0; padding: 3px 5px; border-radius: 7px; color: inherit; background: transparent; cursor: pointer; }
         .legend-toggle[aria-pressed="false"] { opacity: .42; text-decoration: line-through; }
+        .legend-toggle[data-toggle-heatmap] { border: 1px solid #CBD5E1; padding: 5px 9px; color: #64748B; background: #FFFFFF; }
+        .legend-toggle[data-toggle-heatmap][aria-pressed="false"] { opacity: 1; color: #64748B; text-decoration: none; }
+        .legend-toggle[data-toggle-heatmap][aria-pressed="true"] { border-color: var(--brand-blue); color: var(--brand-blue); background: var(--brand-soft); }
         .location-control { border: 1px solid #DCE6F3 !important; border-radius: 9px !important; padding: 8px 11px !important; color: var(--brand-blue) !important; background: white !important; font: 700 12px "DM Sans", sans-serif !important; cursor: pointer; }
         .location-control:hover { background: var(--brand-soft) !important; }
+        header .brand-pill { border-color: #E2E8F0; color: #475569; background: #F1F5F9; }
+        header a.soft-btn { border: 1px solid var(--brand-blue); color: var(--brand-blue); background: #FFFFFF; }
+        header a.soft-btn:hover { background: var(--brand-soft); }
         .soft-btn:disabled { cursor: not-allowed; opacity: .6; }
         .form-control { width: 100%; border: 1px solid #D8E0EB; border-radius: 10px; padding: 10px 12px; color: #475569; background: #fff; outline: none; }
         .form-control:focus { border-color: var(--brand-slate); box-shadow: 0 0 0 3px #1B3B6F24; }
@@ -66,6 +72,31 @@
         tbody tr:hover { background: var(--brand-soft); }
         .bar-track { height: 8px; overflow: hidden; border-radius: 10px; background: #eef2f4; }
         .bar-fill { height: 100%; min-width: 3px; border-radius: inherit; background: var(--brand-slate); }
+        #kpi > article:nth-child(2) .bg-red-100 { background-color: #FEE2E2; }
+        #kpi-resolution-bar { background-color: var(--brand-slate); }
+        div:has(> #priority-card) { background: #F8FAFC; }
+        #priority-card { border-top: 3px solid #E5A900; }
+        #priority-card strong.bg-amber-100,
+        #priority-list > li > strong {
+            border: 1px solid #F5D061;
+            border-radius: 9999px;
+            padding: 2px 8px;
+            color: #926000;
+            background: #FEF7E0;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+        #priority-card > div.mt-3.text-xs { color: #475569; }
+        body.high-contrast header a.soft-btn {
+            border: 2px solid #000 !important;
+            color: #FF0 !important;
+            background: #000 !important;
+        }
+        body.high-contrast #priority-list > li > strong {
+            border: 2px solid #000 !important;
+            color: #000 !important;
+            background: #FFF !important;
+        }
         .toast { position: fixed; right: 22px; bottom: 22px; z-index: 9999; max-width: min(360px, calc(100vw - 32px)); border-radius: 12px; border-left: 4px solid var(--brand-gold); padding: 13px 17px; color: white; background: var(--brand-blue); box-shadow: 0 12px 30px #15293830; }
         .toast.error { border-left-color: #fecaca; background: #9f2d2d; }
         .soft-btn:disabled { cursor: not-allowed; opacity: .68; }
@@ -159,7 +190,7 @@
                         <select id="building-select" class="form-control mt-1.5 text-sm"></select>
                     </label>
                     <label class="text-xs font-semibold text-slate-600">Radius (meter)
-                        <div class="mt-1.5 flex gap-2"><input id="radius-input" type="number" min="1" max="10000" value="50" class="form-control text-sm"><button id="radius-search" type="button" class="primary-btn shrink-0 text-sm">Cari</button></div>
+                        <div class="mt-1.5 flex gap-2"><input id="radius-input" type="number" min="10" max="5000" step="1" value="50" required class="form-control text-sm"><button id="radius-search" type="button" class="primary-btn shrink-0 text-sm">Cari</button></div>
                     </label>
                 </div>
                 <div id="radius-summary" class="brand-soft-panel mt-4 rounded-xl p-3 text-sm">Memuat fasilitas dalam radius…</div>
@@ -209,6 +240,7 @@
                         <select id="facility-select" name="id_fasilitas" class="form-control mt-1.5 text-sm" required><option value="">Memuat fasilitas…</option></select>
                     </label>
                     <div id="selected-facility" class="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Pilih fasilitas untuk melihat gedung dan kondisi.</div>
+                    <div id="duplicate-report-warning" class="hidden rounded-lg border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900" role="status" aria-live="polite"></div>
                     <label class="block text-xs font-semibold text-slate-600">Deskripsi kerusakan
                         <textarea name="deskripsi" rows="4" maxlength="5000" class="form-control mt-1.5 resize-y text-sm" placeholder="Jelaskan lokasi dan kondisi kerusakan…" required></textarea>
                     </label>
@@ -454,8 +486,12 @@
     }
 
     function locateUser() {
+        if (window.isSecureContext === false) {
+            notify('Lokasi hanya tersedia melalui HTTPS atau localhost. Buka situs melalui koneksi aman, lalu coba lagi.', true);
+            return;
+        }
         if (!navigator.geolocation) {
-            notify('Browser ini tidak mendukung fitur lokasi.', true);
+            notify('Fitur lokasi tidak tersedia di browser ini. Gunakan browser yang mendukung geolokasi.', true);
             return;
         }
         navigator.geolocation.getCurrentPosition((position) => {
@@ -482,7 +518,7 @@
             notify('Lokasi Anda berhasil ditemukan.');
         }, (error) => {
             const messages = {
-                1: 'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini.',
+                1: 'Izin lokasi ditolak. Izinkan akses lokasi untuk situs ini lalu coba lagi.',
                 2: 'Lokasi tidak dapat ditentukan. Coba lagi di area dengan sinyal GPS.',
                 3: 'Permintaan lokasi melewati batas waktu. Coba lagi.'
             };
@@ -523,8 +559,8 @@
         const results = $('#radius-results');
         if (searchCircle) map.removeLayer(searchCircle);
         searchCircle = null;
-        if (!buildingId || !Number.isFinite(radius) || radius < 1 || radius > 10000) {
-            setStatus(summary, 'Radius harus antara 1 hingga 10.000 meter.', true);
+        if (!buildingId || !Number.isInteger(radius) || radius < 10 || radius > 5000) {
+            setStatus(summary, 'Radius harus berupa bilangan bulat antara 10 hingga 5.000 meter.', true);
             return;
         }
         summary.textContent = 'Menghitung jarak fasilitas…';
@@ -696,18 +732,21 @@
             priorityCard.innerHTML = '<div class="text-sm font-semibold">Tidak ada laporan yang menunggu.</div><div class="muted mt-1 text-xs">Semua laporan sudah diproses atau diselesaikan.</div>';
             $('#priority-list').innerHTML = '<li class="muted">Belum ada prioritas pemeliharaan.</li>';
         }
-        renderReports(data.reports);
+        renderReports(data.reports, data.buildings);
     }
 
-    function renderReports(reports) {
+    function renderReports(reports, masterBuildings) {
         reportRows = reports;
         const buildingSelect = $('#reports-building');
         const selectedBuilding = buildingSelect.value;
-        const buildings = [...new Set(reports.map((report) => report.nama_gedung))].sort((a, b) => a.localeCompare(b, 'id'));
+        const buildings = masterBuildings
+            .map((building) => building.nama_gedung)
+            .sort((a, b) => a.localeCompare(b, 'id'));
         buildingSelect.innerHTML = '<option value="">Semua gedung</option>' + buildings
             .map((building) => `<option value="${escapeHtml(building)}">${escapeHtml(building)}</option>`).join('');
         if (buildings.includes(selectedBuilding)) buildingSelect.value = selectedBuilding;
         applyReportFilters();
+        updateSelectedFacility();
     }
 
     function applyReportFilters() {
@@ -740,9 +779,12 @@
                 ? `<a class="brand-link ml-1" href="${escapeHtml(report.foto_kerusakan)}" target="_blank" rel="noopener noreferrer">Foto</a>`
                 : '';
             const hasSupported = supported.has(report.id_laporan);
-            const completed = report.status === 'Selesai';
-            const supportDisabled = hasSupported || completed;
-            const supportLabel = completed ? 'Dukungan ditutup' : (hasSupported ? 'Didukung' : 'Dukung');
+            const waiting = report.status === 'Menunggu';
+            const processing = report.status === 'Diproses';
+            const supportDisabled = hasSupported || !waiting;
+            const supportLabel = waiting
+                ? (hasSupported ? 'Didukung' : 'Dukung')
+                : (processing ? 'Sedang diproses' : 'Dukungan ditutup');
             return `<tr>
                 <td><strong class="block text-slate-700">${escapeHtml(report.id_laporan)}</strong><span class="block max-w-[230px] truncate text-xs text-slate-400" title="${escapeHtml(report.deskripsi)}">${escapeHtml(report.deskripsi)}${photoLink}</span></td>
                 <td><strong class="block text-slate-700">${escapeHtml(report.nama_gedung)}</strong><span class="text-xs text-slate-400">${escapeHtml(report.jenis_fasilitas)}</span></td>
@@ -766,11 +808,32 @@
     function updateSelectedFacility() {
         const selected = mapData.facilities.find((facility) => facility.id_fasilitas === $('#facility-select').value);
         const container = $('#selected-facility');
+        const warning = $('#duplicate-report-warning');
         if (!selected) {
             container.textContent = 'Pilih fasilitas untuk melihat gedung dan kondisi.';
+            warning.classList.add('hidden');
+            warning.textContent = '';
             return;
         }
         container.innerHTML = `<strong class="text-slate-700">${escapeHtml(selected.nama_gedung)}</strong><span class="mx-1">·</span><span>${escapeHtml(selected.kondisi)}</span><span class="mt-1 block">${escapeHtml(selected.fakultas)}</span>`;
+        const activeReports = reportRows.filter((report) =>
+            report.id_fasilitas === selected.id_fasilitas
+            && (report.status === 'Menunggu' || report.status === 'Diproses')
+        );
+        if (!activeReports.length) {
+            warning.classList.add('hidden');
+            warning.textContent = '';
+            return;
+        }
+        const reportSummary = activeReports
+            .map((report) => `${report.id_laporan} (${report.status})`)
+            .join(', ');
+        const hasWaitingReport = activeReports.some((report) => report.status === 'Menunggu');
+        const suggestion = hasWaitingReport
+            ? 'Jika masalahnya sama, dukung laporan yang masih menunggu di tabel.'
+            : 'Laporan yang ada sedang diproses; dukungan untuknya sudah ditutup.';
+        warning.textContent = `Sudah ada laporan aktif untuk fasilitas ini: ${reportSummary}. ${suggestion} Laporan baru tetap dapat dikirim jika kerusakannya berbeda.`;
+        warning.classList.remove('hidden');
     }
 
     async function loadApp() {
