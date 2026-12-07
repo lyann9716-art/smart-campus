@@ -16,7 +16,7 @@ try {
         'SELECT r.id_laporan, r.deskripsi, r.status, r.waktu_lapor, r.completed_at,
                 r.urgensi, r.jumlah_dukungan, r.catatan_admin,
                 r.foto_kerusakan, r.foto_perbaikan,
-                f.jenis_fasilitas, g.nama_gedung
+                f.jenis_fasilitas, f.kondisi, g.nama_gedung
          FROM laporan_kerusakan r
          INNER JOIN fasilitas_aksesibel f ON f.id_fasilitas = r.id_fasilitas
          INNER JOIN gedung g ON g.id_gedung = r.id_gedung

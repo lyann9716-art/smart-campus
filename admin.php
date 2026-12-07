@@ -102,6 +102,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         dialog { width: min(620px, calc(100% - 24px)); max-height: 90vh; overflow: auto; border: 0; border-radius: 18px; padding: 0; box-shadow: 0 20px 70px #15293850; }
         dialog::backdrop { background: #142b3b80; }
         #facility-map { height: 300px; border-radius: 12px; background: #e9f1ef; }
+        #qr-code canvas, #qr-code img { display: block; max-width: 100%; height: auto; }
         .toast { position: fixed; right: 22px; bottom: 22px; z-index: 9999; max-width: 360px; border-left: 4px solid var(--brand-gold); border-radius: 12px; padding: 13px 17px; color: white; background: var(--brand-blue); box-shadow: 0 12px 30px #15293830; }
         .toast.error { background: #b43e3e; }
         @media print {
@@ -117,6 +118,16 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             #reports-export-table th:nth-child(5), #reports-export-table td:nth-child(5),
             #reports-export-table th:last-child, #reports-export-table td:last-child { display: none; }
             #report-section td span { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+            body.printing-qr * { visibility: hidden !important; }
+            body.printing-qr #qr-dialog,
+            body.printing-qr #qr-dialog * { visibility: visible !important; }
+            body.printing-qr #qr-dialog {
+                position: fixed; inset: 0; display: block !important; width: 100%; max-width: none;
+                max-height: none; overflow: visible; margin: 0; border: 0; border-radius: 0;
+                padding: 24px; color: #000; background: #fff; box-shadow: none;
+            }
+            body.printing-qr #qr-dialog .qr-actions { display: none !important; }
+            body.printing-qr #qr-dialog #qr-print-title { display: block !important; }
         }
         @media (max-width: 640px) { .shell { padding: 18px 13px 32px; } }
     </style>
@@ -281,7 +292,10 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         <div class="p-5 sm:p-6">
             <div class="flex items-start justify-between gap-4">
                 <div><div class="brand-text text-xs font-bold uppercase tracking-widest">Detail laporan</div><h2 id="detail-title" class="mt-1 text-xl font-bold">Laporan</h2></div>
-                <button class="soft-btn" type="button" data-close-dialog="details-dialog">Tutup</button>
+                <div class="flex gap-2">
+                    <button id="detail-speak" class="soft-btn" type="button" data-speech-text="" aria-label="Bacakan detail laporan" aria-pressed="false">🔊 Bacakan</button>
+                    <button class="soft-btn" type="button" data-close-dialog="details-dialog">Tutup</button>
+                </div>
             </div>
             <p id="detail-description" class="mt-3 whitespace-pre-wrap text-sm text-slate-600"></p>
             <div class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -325,12 +339,29 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             </div>
         </form>
     </dialog>
+    <dialog id="qr-dialog" aria-labelledby="qr-dialog-title">
+        <div class="p-5 text-center sm:p-6">
+            <div class="flex items-start justify-between gap-4 text-left">
+                <div><div class="brand-text text-xs font-bold uppercase tracking-widest">Label fasilitas</div><h2 id="qr-dialog-title" class="mt-1 text-xl font-bold">QR Code fasilitas</h2></div>
+                <button class="soft-btn no-print" type="button" data-close-dialog="qr-dialog" aria-label="Tutup QR Code">Tutup</button>
+            </div>
+            <p id="qr-facility-context" class="muted mt-2 text-sm"></p>
+            <div id="qr-code" class="mx-auto my-5 flex min-h-64 w-fit items-center justify-center rounded-xl border border-slate-200 bg-white p-3" role="img" aria-label="QR Code fasilitas"></div>
+            <p id="qr-print-title" class="hidden text-lg font-bold"></p>
+            <a id="qr-target-url" class="brand-link block break-all text-xs" target="_blank" rel="noopener noreferrer"></a>
+            <div class="qr-actions no-print mt-5 flex flex-wrap justify-center gap-2">
+                <button id="qr-download" class="primary-btn" type="button">Download PNG</button>
+                <button id="qr-print" class="soft-btn" type="button">Cetak QR</button>
+            </div>
+        </div>
+    </dialog>
     <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
     <?php endif; ?>
 </div>
 <script src="assets/accessibility.js"></script>
 <?php if (is_admin_authenticated()): ?>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
 <script>
 (() => {
     'use strict';
@@ -343,6 +374,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
     let buildings = [];
     let facilityMap = null;
     let facilityMarker = null;
+    let activeSpeechButton = null;
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -365,6 +397,59 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         toast.classList.remove('hidden');
         window.clearTimeout(notify.timeout);
         notify.timeout = window.setTimeout(() => toast.classList.add('hidden'), 4200);
+    }
+
+    function stopSpeech() {
+        const previousButton = activeSpeechButton;
+        activeSpeechButton = null;
+        if (previousButton) {
+            previousButton.setAttribute('aria-pressed', 'false');
+            previousButton.setAttribute('aria-label', previousButton.dataset.speechLabel || 'Bacakan');
+            previousButton.title = previousButton.dataset.speechLabel || 'Bacakan';
+        }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function speakText(text, button) {
+        if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
+            notify('Fitur pembacaan suara tidak didukung oleh browser ini.', true);
+            return;
+        }
+        if (activeSpeechButton === button) {
+            stopSpeech();
+            return;
+        }
+        stopSpeech();
+        const utterance = new window.SpeechSynthesisUtterance(text);
+        utterance.lang = 'id-ID';
+        utterance.rate = 0.95;
+        const defaultLabel = button.dataset.speechLabel || button.getAttribute('aria-label') || 'Bacakan';
+        button.dataset.speechLabel = defaultLabel;
+        button.setAttribute('aria-pressed', 'true');
+        button.setAttribute('aria-label', 'Hentikan pembacaan');
+        button.title = 'Hentikan pembacaan';
+        activeSpeechButton = button;
+        const finish = () => {
+            if (activeSpeechButton !== button) return;
+            activeSpeechButton = null;
+            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-label', defaultLabel);
+            button.title = defaultLabel;
+        };
+        utterance.onend = finish;
+        utterance.onerror = (event) => {
+            finish();
+            if (event.error !== 'canceled' && event.error !== 'interrupted') {
+                notify('Pembacaan suara tidak dapat diselesaikan.', true);
+            }
+        };
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function reportSpeechText(report) {
+        const description = String(report.deskripsi ?? '').trim();
+        const sentence = /[.!?]$/.test(description) ? description : `${description}.`;
+        return `Laporan ${report.id_laporan}. Fasilitas ${report.jenis_fasilitas}. Gedung: ${report.nama_gedung}. Kondisi fasilitas ${report.kondisi || 'tidak tersedia'}. Status laporan ${report.status}. Deskripsi kerusakan: ${sentence}`;
     }
 
     function urgencyBadge(urgency) {
@@ -554,6 +639,9 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             const report = data.report;
             $('#detail-title').textContent = `${report.id_laporan} · ${report.nama_gedung}`;
             $('#detail-description').textContent = report.deskripsi;
+            const speakButton = $('#detail-speak');
+            speakButton.dataset.speechText = reportSpeechText(report);
+            speakButton.dataset.speechLabel = 'Bacakan detail laporan';
             displayPhoto($('#detail-before'), report.foto_kerusakan, 'Tidak ada foto kerusakan.');
             displayPhoto($('#detail-after'), report.foto_perbaikan, 'Belum ada foto perbaikan.');
             renderTimeline(report, data.timeline);
@@ -603,6 +691,11 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             document.getElementById(closeButton.dataset.closeDialog).close();
             return;
         }
+        const speechButton = event.target.closest('[data-speech-text]');
+        if (speechButton) {
+            speakText(speechButton.dataset.speechText, speechButton);
+            return;
+        }
         const detailsButton = event.target.closest('[data-view-report]');
         if (detailsButton) {
             showDetails(detailsButton.dataset.viewReport);
@@ -637,7 +730,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
                 <td>${escapeHtml(facility.nama_gedung)}</td>
                 <td>${statusBadge(facility.kondisi)}</td>
                 <td class="text-xs">${Number(facility.latitude).toFixed(6)}, ${Number(facility.longitude).toFixed(6)}</td>
-                <td><div class="flex flex-wrap gap-1"><button class="soft-btn" type="button" data-edit-facility="${escapeHtml(facility.id_fasilitas)}">Edit</button><button class="soft-btn" type="button" data-delete-facility="${escapeHtml(facility.id_fasilitas)}">Hapus</button></div></td>
+                <td><div class="flex flex-wrap gap-1"><button class="soft-btn" type="button" data-qr-facility="${escapeHtml(facility.id_fasilitas)}" aria-label="Buat QR Code untuk ${escapeHtml(facility.jenis_fasilitas)}">QR Code</button><button class="soft-btn" type="button" data-edit-facility="${escapeHtml(facility.id_fasilitas)}">Edit</button><button class="soft-btn" type="button" data-delete-facility="${escapeHtml(facility.id_fasilitas)}">Hapus</button></div></td>
             </tr>`).join('');
     }
 
@@ -743,7 +836,66 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         }
     });
 
+    function openQrDialog(facility) {
+        if (typeof window.QRCode !== 'function') {
+            notify('Pustaka QR Code belum tersedia. Periksa koneksi internet lalu coba lagi.', true);
+            return;
+        }
+        const url = new URL('index.php', window.location.href);
+        url.searchParams.set('fasilitas_id', facility.id_fasilitas);
+        url.hash = 'lapor-kerusakan';
+        const context = `${facility.jenis_fasilitas} · ${facility.nama_gedung}`;
+        const qrContainer = $('#qr-code');
+        qrContainer.replaceChildren();
+        qrContainer.setAttribute('aria-label', `QR Code untuk ${context}`);
+        $('#qr-dialog-title').textContent = `QR Code · ${facility.jenis_fasilitas}`;
+        $('#qr-facility-context').textContent = context;
+        $('#qr-print-title').textContent = context;
+        const target = $('#qr-target-url');
+        target.href = url.href;
+        target.textContent = url.href;
+        new window.QRCode(qrContainer, {
+            text: url.href,
+            width: 256,
+            height: 256,
+            colorDark: '#1B3B6F',
+            colorLight: '#FFFFFF',
+            correctLevel: window.QRCode.CorrectLevel.H
+        });
+        $('#qr-dialog').showModal();
+    }
+
+    $('#qr-download').addEventListener('click', () => {
+        const canvas = $('#qr-code').querySelector('canvas');
+        const image = $('#qr-code').querySelector('img');
+        const dataUrl = canvas ? canvas.toDataURL('image/png') : image?.src;
+        if (!dataUrl) {
+            notify('QR Code belum siap diunduh.', true);
+            return;
+        }
+        const link = document.createElement('a');
+        const facilityId = new URL($('#qr-target-url').href).searchParams.get('fasilitas_id') || 'fasilitas';
+        link.href = dataUrl;
+        link.download = `qr-${facilityId.replace(/[^a-z0-9_-]/gi, '-')}.png`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+    });
+
+    $('#qr-print').addEventListener('click', () => {
+        document.body.classList.add('printing-qr');
+        window.addEventListener('afterprint', () => document.body.classList.remove('printing-qr'), { once: true });
+        window.print();
+    });
+
     document.addEventListener('click', async (event) => {
+        const qrButton = event.target.closest('[data-qr-facility]');
+        if (qrButton) {
+            const facility = facilities.find((item) => item.id_fasilitas === qrButton.dataset.qrFacility);
+            if (facility) openQrDialog(facility);
+            else notify('Fasilitas tidak ditemukan.', true);
+            return;
+        }
         const editButton = event.target.closest('[data-edit-facility]');
         if (editButton) {
             const facility = facilities.find((item) => item.id_fasilitas === editButton.dataset.editFacility);
@@ -758,6 +910,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
                 method: 'DELETE',
                 body: JSON.stringify({ id_fasilitas: deleteButton.dataset.deleteFacility })
             });
+
             notify('Fasilitas berhasil dihapus.');
             await loadFacilities();
         } catch (error) {

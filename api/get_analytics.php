@@ -28,13 +28,7 @@ try {
 
     $reportTotals = $pdo->query(
         "SELECT COUNT(*) AS total_laporan,
-                COALESCE(SUM(status = 'Selesai'), 0) AS laporan_selesai,
-                AVG(CASE WHEN status = 'Selesai'
-                              AND completed_at IS NOT NULL
-                              AND completed_at >= waktu_lapor
-                    THEN TIMESTAMPDIFF(SECOND, waktu_lapor, completed_at)
-                    ELSE NULL
-                END) AS rata_rata_waktu_penyelesaian_detik
+                COALESCE(SUM(status = 'Selesai'), 0) AS laporan_selesai
          FROM laporan_kerusakan"
     )->fetch();
 
@@ -42,11 +36,27 @@ try {
         'SELECT r.id_laporan, r.deskripsi, r.status, r.waktu_lapor,
                 r.urgensi, r.jumlah_dukungan, r.foto_kerusakan, r.foto_perbaikan,
                 r.completed_at, r.catatan_admin,
+                COALESCE(completion_log.waktu_selesai, r.completed_at) AS waktu_selesai_efektif,
+                CASE WHEN r.status = \'Selesai\'
+                          AND COALESCE(completion_log.waktu_selesai, r.completed_at) >= r.waktu_lapor
+                    THEN TIMESTAMPDIFF(
+                        SECOND,
+                        r.waktu_lapor,
+                        COALESCE(completion_log.waktu_selesai, r.completed_at)
+                    )
+                    ELSE NULL
+                END AS waktu_penyelesaian_detik,
                 f.id_fasilitas, f.jenis_fasilitas,
                 g.id_gedung, g.nama_gedung
          FROM laporan_kerusakan r
          INNER JOIN fasilitas_aksesibel f ON f.id_fasilitas = r.id_fasilitas
          INNER JOIN gedung g ON g.id_gedung = r.id_gedung
+         LEFT JOIN (
+             SELECT id_laporan, MAX(waktu_perubahan) AS waktu_selesai
+             FROM report_logs
+             WHERE status_baru = \'Selesai\'
+             GROUP BY id_laporan
+         ) completion_log ON completion_log.id_laporan = r.id_laporan
          ORDER BY FIELD(r.status, \'Menunggu\', \'Diproses\', \'Selesai\'), r.waktu_lapor DESC'
     )->fetchAll();
 
@@ -109,6 +119,61 @@ try {
     }
     unset($report);
 
+    $trendStart = new DateTimeImmutable('first day of this month 00:00:00');
+    $trendBuckets = [];
+    for ($offset = 11; $offset >= 0; $offset--) {
+        $month = $trendStart->modify("-{$offset} months")->format('Y-m');
+        $trendBuckets[$month] = ['bulan' => $month, 'masuk' => 0, 'selesai' => 0];
+    }
+
+    $resolutionTotalSeconds = 0.0;
+    $resolutionCount = 0;
+    $buildingResolution = [];
+    foreach ($reports as $report) {
+        $createdAt = strtotime((string) $report['waktu_lapor']);
+        if ($createdAt !== false) {
+            $createdMonth = date('Y-m', $createdAt);
+            if (isset($trendBuckets[$createdMonth])) {
+                $trendBuckets[$createdMonth]['masuk']++;
+            }
+        }
+
+        if ($report['status'] === 'Selesai' && $report['waktu_selesai_efektif'] !== null) {
+            $completedAt = strtotime((string) $report['waktu_selesai_efektif']);
+            if ($completedAt !== false) {
+                $completedMonth = date('Y-m', $completedAt);
+                if (isset($trendBuckets[$completedMonth])) {
+                    $trendBuckets[$completedMonth]['selesai']++;
+                }
+            }
+        }
+
+        if ($report['waktu_penyelesaian_detik'] === null) {
+            continue;
+        }
+        $seconds = (float) $report['waktu_penyelesaian_detik'];
+        $resolutionTotalSeconds += $seconds;
+        $resolutionCount++;
+        $buildingId = (string) $report['id_gedung'];
+        if (!isset($buildingResolution[$buildingId])) {
+            $buildingResolution[$buildingId] = ['total_detik' => 0.0, 'jumlah' => 0];
+        }
+        $buildingResolution[$buildingId]['total_detik'] += $seconds;
+        $buildingResolution[$buildingId]['jumlah']++;
+    }
+
+    foreach ($buildings as &$building) {
+        $resolution = $buildingResolution[(string) $building['id_gedung']] ?? null;
+        if ($resolution === null) {
+            $building['rata_rata_waktu_penyelesaian_detik'] = null;
+            $building['jumlah_laporan_selesai_terukur'] = 0;
+        } else {
+            $building['rata_rata_waktu_penyelesaian_detik'] = $resolution['total_detik'] / $resolution['jumlah'];
+            $building['jumlah_laporan_selesai_terukur'] = $resolution['jumlah'];
+        }
+    }
+    unset($building);
+
     json_response([
         'summary' => [
             'total_fasilitas' => $facilityTotals['total_fasilitas'],
@@ -122,9 +187,10 @@ try {
                 : 0,
             'total_laporan' => $reportTotals['total_laporan'],
             'laporan_selesai' => $reportTotals['laporan_selesai'],
-            'rata_rata_waktu_penyelesaian_detik' => $reportTotals['rata_rata_waktu_penyelesaian_detik'] === null
+            'jumlah_laporan_selesai_terukur' => $resolutionCount,
+            'rata_rata_waktu_penyelesaian_detik' => $resolutionCount === 0
                 ? null
-                : (float) $reportTotals['rata_rata_waktu_penyelesaian_detik'],
+                : $resolutionTotalSeconds / $resolutionCount,
             'tingkat_penyelesaian' => $reportTotals['total_laporan'] > 0
                 ? round($reportTotals['laporan_selesai'] * 100 / $reportTotals['total_laporan'], 1)
                 : 0,
@@ -133,6 +199,7 @@ try {
         'priority_buildings' => $priorityBuildings,
         'priority_reports' => $priorityReports,
         'reports' => $reports,
+        'monthly_trends' => array_values($trendBuckets),
     ]);
 } catch (PDOException $exception) {
     report_database_error($exception);

@@ -3,7 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#F6F8FB">
+    <meta name="theme-color" content="#1B3B6F">
+    <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/png" sizes="32x32" href="assets/img/ubb-favicon-32.png?v=3">
     <link rel="shortcut icon" type="image/png" href="assets/img/ubb-favicon-32.png?v=3">
     <link rel="apple-touch-icon" href="assets/img/ubb-apple-touch-icon.png?v=3">
@@ -104,6 +105,11 @@
         .filter-control { min-width: 0; border: 1px solid #D8E0EB; border-radius: 10px; padding: 9px 11px; color: #475569; background: #fff; outline: none; }
         .filter-control:focus { border-color: var(--brand-slate); box-shadow: 0 0 0 3px #1B3B6F24; }
         .print-title { display: none; }
+        .voice-input-btn { min-width: 34px; min-height: 32px; padding: 5px 8px; line-height: 1; }
+        .voice-input-btn[aria-pressed="true"] { border-color: #b91c1c; color: #991b1b; background: #fee2e2; }
+        .voice-recording-dot { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #dc2626; }
+        body.high-contrast .voice-recording-dot { background: #ff0; }
+        body.high-contrast .voice-input-btn[aria-pressed="true"] { border: 2px solid #000 !important; color: #ff0 !important; background: #000 !important; }
         @media print {
             @page { margin: 14mm; }
             body { background: #fff !important; color: #000 !important; }
@@ -228,6 +234,32 @@
                     <ol id="priority-list" class="space-y-3 text-sm"><li class="muted">Memuat data prioritas…</li></ol>
                 </div>
             </article>
+            <article id="analytics-chart-card" class="card p-5 xl:col-span-2">
+                <div class="flex flex-wrap items-end justify-between gap-3">
+                    <div><div class="eyebrow">Analitik pemeliharaan</div><h2 class="mt-1 text-lg font-bold">Tren laporan & kecepatan perbaikan</h2></div>
+                    <span class="muted text-xs">12 bulan terakhir · selesai dihitung dari report_logs / completed_at</span>
+                </div>
+                <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.8fr)_minmax(220px,.7fr)]">
+                    <div class="min-w-0 rounded-xl border border-slate-200 p-3">
+                        <div id="trend-chart-container" class="relative h-64">
+                            <canvas id="monthly-report-chart" role="img" aria-label="Grafik tren laporan masuk dan selesai per bulan"></canvas>
+                        </div>
+                        <p id="trend-chart-unavailable" class="muted hidden p-4 text-sm" role="status">Grafik tidak tersedia saat ini.</p>
+                        <p id="trend-chart-summary" class="sr-only"></p>
+                    </div>
+                    <div class="brand-soft-panel flex flex-col justify-center rounded-xl p-5">
+                        <div class="eyebrow">MTTR rata-rata kampus</div>
+                        <strong id="campus-mttr" class="mt-2 text-2xl font-extrabold">Memuat…</strong>
+                        <p id="campus-mttr-count" class="muted mt-2 text-xs">Menghitung laporan selesai…</p>
+                    </div>
+                </div>
+                <div class="mt-5">
+                    <h3 class="mb-2 text-sm font-bold">MTTR rata-rata per gedung</h3>
+                    <div id="building-mttr-strip" class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6" aria-live="polite">
+                        <span class="muted text-xs">Memuat metrik gedung…</span>
+                    </div>
+                </div>
+            </article>
         </section>
 
         <section class="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(300px,.75fr)_minmax(0,1.5fr)]">
@@ -235,14 +267,22 @@
                 <div class="eyebrow">Aspirasi sivitas akademika</div>
                 <h2 class="mt-1 text-lg font-bold">Lapor kerusakan</h2>
                 <p class="muted mt-1 text-sm">Laporan baru akan masuk dengan status Menunggu.</p>
+                <span id="lapor-kerusakan" class="block scroll-mt-6" aria-hidden="true"></span>
                 <form id="report-form" class="mt-5 space-y-4">
                     <label class="block text-xs font-semibold text-slate-600">Fasilitas
                         <select id="facility-select" name="id_fasilitas" class="form-control mt-1.5 text-sm" required><option value="">Memuat fasilitas…</option></select>
                     </label>
                     <div id="selected-facility" class="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">Pilih fasilitas untuk melihat gedung dan kondisi.</div>
                     <div id="duplicate-report-warning" class="hidden rounded-lg border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900" role="status" aria-live="polite"></div>
-                    <label class="block text-xs font-semibold text-slate-600">Deskripsi kerusakan
-                        <textarea name="deskripsi" rows="4" maxlength="5000" class="form-control mt-1.5 resize-y text-sm" placeholder="Jelaskan lokasi dan kondisi kerusakan…" required></textarea>
+                    <label class="block text-xs font-semibold text-slate-600">
+                        <span class="flex items-center justify-between gap-2">Deskripsi kerusakan
+                            <button id="voice-input-button" class="soft-btn voice-input-btn hidden" type="button" aria-label="Mulai dikte laporan" aria-pressed="false" title="Dikte laporan dalam Bahasa Indonesia">
+                                <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"></rect><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-4 0h8"></path></svg>
+                            </button>
+                        </span>
+                        <textarea id="report-description" name="deskripsi" rows="4" maxlength="5000" class="form-control mt-1.5 resize-y text-sm" placeholder="Jelaskan lokasi dan kondisi kerusakan…" required></textarea>
+                        <span id="voice-recording-status" class="hidden mt-1 block text-xs text-red-700" role="status" aria-live="polite"><span class="voice-recording-dot" aria-hidden="true"></span>Merekam suara… klik mikrofon untuk berhenti.</span>
+                        <span id="voice-unavailable" class="hidden muted mt-1 block text-xs" title="Dikte suara memerlukan browser yang mendukung Web Speech API">Dikte suara tidak didukung browser ini.</span>
                     </label>
                     <label class="block text-xs font-semibold text-slate-600">Tingkat urgensi
                         <select name="urgensi" class="form-control mt-1.5 text-sm" required>
@@ -303,7 +343,10 @@
     <div class="p-5 sm:p-6">
         <div class="flex items-start justify-between gap-4">
             <div><div class="eyebrow brand-text">Detail laporan publik</div><h2 id="public-detail-title" class="mt-1 text-xl font-bold">Laporan</h2></div>
-            <button class="soft-btn" type="button" data-close-public-detail>Tutup</button>
+            <div class="flex gap-2">
+                <button id="public-detail-speak" class="soft-btn" type="button" data-speech-text="" aria-label="Bacakan detail laporan" aria-pressed="false">🔊 Bacakan</button>
+                <button class="soft-btn" type="button" data-close-public-detail>Tutup</button>
+            </div>
         </div>
         <p id="public-detail-description" class="mt-3 whitespace-pre-wrap text-sm text-slate-600"></p>
         <div class="mt-2 text-sm"><span id="public-detail-status" class="font-semibold"></span><span id="public-detail-urgency" class="ml-2"></span></div>
@@ -316,6 +359,7 @@
 </dialog>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="assets/accessibility.js"></script>
 <script>
 (() => {
@@ -337,6 +381,9 @@
     let mapData = { buildings: [], facilities: [] };
     let analyticsData = null;
     let reportRows = [];
+    let activeSpeechButton = null;
+    let qrFacilityHandled = false;
+    let monthlyReportChart = null;
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -368,17 +415,160 @@
         notify.timeout = window.setTimeout(() => toast.classList.add('hidden'), 4200);
     }
 
+    function stopSpeech() {
+        const previousButton = activeSpeechButton;
+        activeSpeechButton = null;
+        if (previousButton) {
+            previousButton.setAttribute('aria-pressed', 'false');
+            previousButton.setAttribute('aria-label', previousButton.dataset.speechLabel || 'Bacakan');
+            previousButton.title = previousButton.dataset.speechLabel || 'Bacakan';
+        }
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    }
+
+    function speakText(text, button) {
+        if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
+            notify('Fitur pembacaan suara tidak didukung oleh browser ini.', true);
+            return;
+        }
+        if (activeSpeechButton === button) {
+            stopSpeech();
+            return;
+        }
+        stopSpeech();
+        const utterance = new window.SpeechSynthesisUtterance(text);
+        utterance.lang = 'id-ID';
+        utterance.rate = 0.95;
+        const defaultLabel = button.dataset.speechLabel || button.getAttribute('aria-label') || 'Bacakan';
+        button.dataset.speechLabel = defaultLabel;
+        button.setAttribute('aria-pressed', 'true');
+        button.setAttribute('aria-label', 'Hentikan pembacaan');
+        button.title = 'Hentikan pembacaan';
+        activeSpeechButton = button;
+        const finish = () => {
+            if (activeSpeechButton !== button) return;
+            activeSpeechButton = null;
+            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-label', defaultLabel);
+            button.title = defaultLabel;
+        };
+        utterance.onend = finish;
+        utterance.onerror = (event) => {
+            finish();
+            if (event.error !== 'canceled' && event.error !== 'interrupted') {
+                notify('Pembacaan suara tidak dapat diselesaikan.', true);
+            }
+        };
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function reportSpeechText(report) {
+        return `Laporan ${report.id_laporan}. Fasilitas ${report.jenis_fasilitas}. Gedung: ${report.nama_gedung}. Kondisi fasilitas ${report.kondisi || 'tidak tersedia'}. Status laporan ${report.status}. Deskripsi kerusakan: ${speechSentence(report.deskripsi)}`;
+    }
+
+    function speechSentence(value) {
+        const text = String(value ?? '').trim();
+        return /[.!?]$/.test(text) ? text : `${text}.`;
+    }
+
+    function setupVoiceInput() {
+        const button = $('#voice-input-button');
+        const unsupported = $('#voice-unavailable');
+        const status = $('#voice-recording-status');
+        const textarea = $('#report-description');
+        const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (typeof Recognition !== 'function') {
+            button.classList.add('hidden');
+            unsupported.classList.remove('hidden');
+            return;
+        }
+
+        let recognition;
+        try {
+            recognition = new Recognition();
+        } catch (error) {
+            button.classList.add('hidden');
+            unsupported.classList.remove('hidden');
+            return;
+        }
+        recognition.lang = 'id-ID';
+        recognition.continuous = true;
+        recognition.interimResults = false;
+        button.classList.remove('hidden');
+
+        let isStarting = false;
+        let isRecording = false;
+        recognition.onstart = () => {
+            isStarting = false;
+            isRecording = true;
+            button.setAttribute('aria-pressed', 'true');
+            button.setAttribute('aria-label', 'Hentikan dikte laporan');
+            button.title = 'Hentikan dikte laporan';
+            status.classList.remove('hidden');
+        };
+        recognition.onresult = (event) => {
+            let transcript = '';
+            for (let index = event.resultIndex; index < event.results.length; index += 1) {
+                if (event.results[index].isFinal) transcript += event.results[index][0].transcript;
+            }
+            transcript = transcript.trim();
+            if (!transcript) return;
+            const separator = textarea.value && !/\s$/.test(textarea.value) ? ' ' : '';
+            textarea.value += `${separator}${transcript}`;
+            textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        recognition.onerror = (event) => {
+            isStarting = false;
+            const messages = {
+                'not-allowed': 'Izin mikrofon ditolak. Izinkan akses mikrofon untuk menggunakan dikte.',
+                'service-not-allowed': 'Layanan pengenalan suara tidak diizinkan browser.',
+                'audio-capture': 'Mikrofon tidak ditemukan atau tidak dapat digunakan.',
+                'no-speech': 'Tidak ada suara yang terdeteksi. Silakan coba lagi.',
+                network: 'Layanan dikte tidak dapat diakses. Periksa koneksi internet.'
+            };
+            notify(messages[event.error] || 'Dikte suara mengalami kendala.', true);
+        };
+        recognition.onend = () => {
+            isStarting = false;
+            isRecording = false;
+            button.setAttribute('aria-pressed', 'false');
+            button.setAttribute('aria-label', 'Mulai dikte laporan');
+            button.title = 'Dikte laporan dalam Bahasa Indonesia';
+            status.classList.add('hidden');
+        };
+        button.addEventListener('click', () => {
+            if (isRecording) {
+                recognition.stop();
+                return;
+            }
+            if (isStarting) return;
+            isStarting = true;
+            try {
+                recognition.start();
+            } catch (error) {
+                isStarting = false;
+                notify('Dikte tidak dapat dimulai. Periksa izin mikrofon dan coba lagi.', true);
+            }
+        });
+    }
+
     function setStatus(element, message, error = false) {
         element.textContent = message;
         element.classList.toggle('text-red-600', error);
         element.classList.toggle('text-slate-400', !error);
     }
 
-    function facilityPopup(facility) {
+    function facilityPopup(facility, reports) {
         const conditionColor = facility.kondisi === 'Baik' ? '#198754' : '#dc3545';
         const urgencyColors = { Ringan: '#198754', Sedang: '#b7791f', Kritis: '#dc3545' };
         const destination = `${Number(facility.latitude)},${Number(facility.longitude)}`;
         const directionsUrl = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}&travelmode=walking`;
+        const relatedReport = reports.find((report) => report.id_fasilitas === facility.id_fasilitas && report.status === 'Menunggu')
+            || reports.find((report) => report.id_fasilitas === facility.id_fasilitas && report.status === 'Diproses')
+            || reports.find((report) => report.id_fasilitas === facility.id_fasilitas);
+        const speechText = `Fasilitas ${facility.jenis_fasilitas}. Gedung: ${facility.nama_gedung}. Kondisi fasilitas ${facility.kondisi}. ${relatedReport
+            ? `Status laporan ${relatedReport.status}. Deskripsi kerusakan: ${speechSentence(relatedReport.deskripsi)}`
+            : 'Belum ada laporan kerusakan terkait yang tercatat.'}`;
         const urgency = facility.urgensi
             ? `<div style="margin-top:7px"><span style="display:inline-block;border-radius:999px;padding:3px 8px;background:#f1f5f9;color:${urgencyColors[facility.urgensi] || '#667788'};font-size:11px;font-weight:700">Urgensi ${escapeHtml(facility.urgensi)}</span></div>`
             : '';
@@ -392,10 +582,11 @@
             <div style="display:flex;flex-wrap:wrap;gap:6px">
                 <button type="button" class="soft-btn" data-report-facility="${escapeHtml(facility.id_fasilitas)}">Lapor kerusakan</button>
                 <a class="soft-btn" href="${escapeHtml(directionsUrl)}" target="_blank" rel="noopener noreferrer">Arahkan ke Sini</a>
+                <button type="button" class="soft-btn" data-speech-text="${escapeHtml(speechText)}" data-speech-label="Bacakan informasi fasilitas" aria-label="Bacakan informasi fasilitas" aria-pressed="false">🔊 Bacakan</button>
             </div></div>`;
     }
 
-    function drawMap() {
+    function drawMap(reports = []) {
         buildingLayer.clearLayers();
         goodFacilityLayer.clearLayers();
         damagedFacilityLayer.clearLayers();
@@ -409,7 +600,7 @@
             const color = facility.kondisi === 'Baik' ? '#198754' : '#dc3545';
             const marker = L.circleMarker([facility.latitude, facility.longitude], {
                 radius: 8, color, fillColor: color, fillOpacity: 0.9, weight: 2, className: 'facility-marker'
-            }).bindPopup(facilityPopup(facility));
+            }).bindPopup(facilityPopup(facility, reports));
             marker.addTo(facility.kondisi === 'Baik' ? goodFacilityLayer : damagedFacilityLayer);
         });
     }
@@ -685,6 +876,9 @@
             $('#public-detail-description').textContent = report.deskripsi;
             $('#public-detail-status').textContent = `Status: ${report.status}`;
             $('#public-detail-urgency').textContent = `Urgensi: ${report.urgensi}`;
+            const speakButton = $('#public-detail-speak');
+            speakButton.dataset.speechText = reportSpeechText(report);
+            speakButton.dataset.speechLabel = 'Bacakan detail laporan';
             renderPublicPhoto($('#public-detail-before'), report.foto_kerusakan, 'Tidak ada foto kerusakan.');
             renderPublicPhoto($('#public-detail-after'), report.foto_perbaikan, 'Belum ada foto perbaikan.');
             renderPublicTimeline(report, data.timeline);
@@ -733,6 +927,119 @@
             $('#priority-list').innerHTML = '<li class="muted">Belum ada prioritas pemeliharaan.</li>';
         }
         renderReports(data.reports, data.buildings);
+        renderMaintenanceMetrics(data);
+    }
+
+    function formatResolutionTime(seconds) {
+        if (seconds === null || seconds === undefined || !Number.isFinite(Number(seconds))) {
+            return 'Belum cukup data';
+        }
+        const hours = Math.max(0, Number(seconds)) / 3600;
+        if (hours >= 24) {
+            return `${(hours / 24).toLocaleString('id-ID', { maximumFractionDigits: 1 })} hari`;
+        }
+        if (hours < 1) {
+            const minutes = Math.round(hours * 60);
+            return minutes ? `${minutes} menit` : '<1 menit';
+        }
+        return `${hours.toLocaleString('id-ID', { maximumFractionDigits: 1 })} jam`;
+    }
+
+    function renderMaintenanceMetrics(data) {
+        const summary = data.summary;
+        const measuredReports = Number(summary.jumlah_laporan_selesai_terukur || 0);
+        $('#campus-mttr').textContent = formatResolutionTime(summary.rata_rata_waktu_penyelesaian_detik);
+        $('#campus-mttr-count').textContent = measuredReports
+            ? `Dihitung dari ${measuredReports} laporan selesai yang memiliki waktu tercatat.`
+            : 'Belum cukup data laporan selesai dengan waktu tercatat.';
+
+        $('#building-mttr-strip').innerHTML = data.buildings.map((building) => `
+            <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <span class="block truncate text-xs font-semibold text-slate-600" title="${escapeHtml(building.nama_gedung)}">${escapeHtml(building.nama_gedung)}</span>
+                <strong class="mt-1 block text-sm text-slate-800">${formatResolutionTime(building.rata_rata_waktu_penyelesaian_detik)}</strong>
+                <span class="muted text-[11px]">${Number(building.jumlah_laporan_selesai_terukur || 0)} laporan selesai terukur</span>
+            </div>`).join('');
+
+        const chartContainer = $('#trend-chart-container');
+        const chartUnavailable = $('#trend-chart-unavailable');
+        if (!Array.isArray(data.monthly_trends)) {
+            chartContainer.classList.add('hidden');
+            chartUnavailable.textContent = 'Data tren laporan belum tersedia.';
+            chartUnavailable.classList.remove('hidden');
+            return;
+        }
+        if (typeof window.Chart !== 'function') {
+            chartContainer.classList.add('hidden');
+            chartUnavailable.textContent = 'Grafik tidak tersedia saat ini. Periksa koneksi internet untuk memuat Chart.js.';
+            chartUnavailable.classList.remove('hidden');
+            return;
+        }
+
+        chartContainer.classList.remove('hidden');
+        chartUnavailable.classList.add('hidden');
+        const trends = data.monthly_trends;
+        const labels = trends.map((item) => {
+            const [year, month] = item.bulan.split('-').map(Number);
+            return new Date(year, month - 1, 1).toLocaleDateString('id-ID', { month: 'short', year: 'numeric' });
+        });
+        const incoming = trends.map((item) => Number(item.masuk));
+        const completed = trends.map((item) => Number(item.selesai));
+        $('#trend-chart-summary').textContent = trends.map((item, index) =>
+            `${labels[index]}: ${incoming[index]} laporan masuk, ${completed[index]} selesai`
+        ).join('; ');
+
+        if (!monthlyReportChart) {
+            monthlyReportChart = new window.Chart($('#monthly-report-chart'), {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: 'Laporan masuk', data: incoming, backgroundColor: '#1B3B6F', borderColor: '#1B3B6F', borderWidth: 1, borderRadius: 4 },
+                        { label: 'Laporan selesai', data: completed, backgroundColor: '#10B981', borderColor: '#10B981', borderWidth: 1, borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 10 } },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: 'rgba(71, 85, 105, .14)' } }
+                    }
+                }
+            });
+        } else {
+            monthlyReportChart.data.labels = labels;
+            monthlyReportChart.data.datasets[0].data = incoming;
+            monthlyReportChart.data.datasets[1].data = completed;
+        }
+        updateTrendChartTheme();
+    }
+
+    function updateTrendChartTheme() {
+        if (!monthlyReportChart) return;
+        const highContrast = document.body.classList.contains('high-contrast');
+        const incomingColor = highContrast ? '#000000' : '#1B3B6F';
+        const completedColor = highContrast ? '#006400' : '#10B981';
+        monthlyReportChart.data.datasets[0].backgroundColor = incomingColor;
+        monthlyReportChart.data.datasets[0].borderColor = incomingColor;
+        monthlyReportChart.data.datasets[1].backgroundColor = completedColor;
+        monthlyReportChart.data.datasets[1].borderColor = completedColor;
+        monthlyReportChart.options.plugins.legend.labels.color = highContrast ? '#000000' : '#475569';
+        monthlyReportChart.options.plugins.tooltip.backgroundColor = highContrast ? '#FFFFFF' : '#0F172A';
+        monthlyReportChart.options.plugins.tooltip.titleColor = highContrast ? '#000000' : '#FFFFFF';
+        monthlyReportChart.options.plugins.tooltip.bodyColor = highContrast ? '#000000' : '#FFFFFF';
+        monthlyReportChart.options.plugins.tooltip.borderColor = highContrast ? '#000000' : '#334155';
+        monthlyReportChart.options.plugins.tooltip.borderWidth = highContrast ? 2 : 0;
+        monthlyReportChart.options.scales.x.ticks.color = highContrast ? '#000000' : '#475569';
+        monthlyReportChart.options.scales.y.ticks.color = highContrast ? '#000000' : '#475569';
+        monthlyReportChart.options.scales.x.grid.color = highContrast ? 'rgba(0, 0, 0, .28)' : 'rgba(71, 85, 105, .14)';
+        monthlyReportChart.options.scales.y.grid.color = highContrast ? 'rgba(0, 0, 0, .28)' : 'rgba(71, 85, 105, .14)';
+        monthlyReportChart.update('none');
     }
 
     function renderReports(reports, masterBuildings) {
@@ -836,6 +1143,23 @@
         warning.classList.remove('hidden');
     }
 
+    function selectQrFacilityFromUrl() {
+        if (qrFacilityHandled) return;
+        qrFacilityHandled = true;
+        const facilityId = new URLSearchParams(window.location.search).get('fasilitas_id');
+        if (!facilityId) return;
+        const facility = mapData.facilities.find((item) => item.id_fasilitas === facilityId);
+        if (!facility) {
+            notify('QR Code mengarah ke fasilitas yang tidak ditemukan.', true);
+            return;
+        }
+        $('#facility-select').value = facility.id_fasilitas;
+        updateSelectedFacility();
+        $('#report-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('#facility-select').focus({ preventScroll: true });
+        notify(`Fasilitas terpilih otomatis dari QR Code: ${facility.jenis_fasilitas}.`);
+    }
+
     async function loadApp() {
         try {
             const [mapResponse, analyticsResponse] = await Promise.all([
@@ -843,10 +1167,11 @@
                 request('get_analytics.php')
             ]);
             mapData = mapResponse;
-            drawMap();
+            drawMap(analyticsResponse.reports);
             updateHeatmap();
             populateSelectors();
             renderAnalytics(analyticsResponse);
+            selectQrFacilityFromUrl();
             await searchRadius();
         } catch (error) {
             notify(error.message, true);
@@ -915,6 +1240,11 @@
     });
 
     document.addEventListener('click', async (event) => {
+        const speechButton = event.target.closest('[data-speech-text]');
+        if (speechButton) {
+            speakText(speechButton.dataset.speechText, speechButton);
+            return;
+        }
         const closeDetailButton = event.target.closest('[data-close-public-detail]');
         if (closeDetailButton) {
             $('#public-report-dialog').close();
@@ -990,7 +1320,15 @@
         }
     });
 
+    const chartThemeObserver = new MutationObserver(() => updateTrendChartTheme());
+    chartThemeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] });
     window.addEventListener('resize', () => map.invalidateSize());
+    setupVoiceInput();
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch((error) => {
+            console.error('Pendaftaran Service Worker gagal:', error);
+        });
+    }
     loadApp();
 })();
 </script>
