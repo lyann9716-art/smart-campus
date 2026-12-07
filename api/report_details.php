@@ -30,8 +30,9 @@ try {
 
     $history = $pdo->prepare(
         'SELECT log.status_lama, log.status_baru, log.catatan_admin,
-                log.waktu_perubahan
+                log.waktu_perubahan, admin.username AS nama_admin
          FROM report_logs log
+         LEFT JOIN admins admin ON admin.id_admin = log.id_admin
          WHERE log.id_laporan = :id_laporan
          ORDER BY log.waktu_perubahan, log.id_log'
     );

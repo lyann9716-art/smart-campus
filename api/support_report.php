@@ -15,6 +15,12 @@ if (!preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
     json_response(['error' => 'Token browser tidak valid. Muat ulang halaman dan coba lagi.'], 422);
 }
 
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+$sessionHash = hash('sha256', session_id());
+$clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+$ipHash = filter_var($clientIp, FILTER_VALIDATE_IP) ? hash('sha256', $clientIp) : null;
 $pdo = database();
 
 try {
@@ -36,13 +42,41 @@ try {
         json_response(['error' => 'Dukungan untuk laporan yang sudah selesai telah ditutup.'], 409);
     }
 
+    $browserTokenHash = hash('sha256', $browserToken);
+    $duplicate = $pdo->prepare(
+        'SELECT 1
+         FROM dukungan_laporan
+         WHERE id_laporan = :id_laporan
+           AND (
+               token_browser_hash = :token_browser_hash
+               OR session_hash = :session_hash
+               OR ip_hash = :ip_hash
+           )
+         LIMIT 1'
+    );
+    $duplicate->execute([
+        'id_laporan' => $reportId,
+        'token_browser_hash' => $browserTokenHash,
+        'session_hash' => $sessionHash,
+        'ip_hash' => $ipHash,
+    ]);
+    if ($duplicate->fetchColumn() !== false) {
+        $pdo->rollBack();
+        json_response([
+            'error' => 'Anda sudah mendukung laporan ini.',
+            'code' => 'already_supported',
+        ], 409);
+    }
+
     $support = $pdo->prepare(
-        'INSERT INTO dukungan_laporan (id_laporan, token_browser_hash)
-         VALUES (:id_laporan, :token_browser_hash)'
+        'INSERT INTO dukungan_laporan (id_laporan, token_browser_hash, session_hash, ip_hash)
+         VALUES (:id_laporan, :token_browser_hash, :session_hash, :ip_hash)'
     );
     $support->execute([
         'id_laporan' => $reportId,
-        'token_browser_hash' => hash('sha256', $browserToken),
+        'token_browser_hash' => $browserTokenHash,
+        'session_hash' => $sessionHash,
+        'ip_hash' => $ipHash,
     ]);
     $update = $pdo->prepare(
         'UPDATE laporan_kerusakan
@@ -60,7 +94,10 @@ try {
         $pdo->rollBack();
     }
     if (($exception->errorInfo[1] ?? null) === 1062) {
-        json_response(['error' => 'Browser ini sudah mendukung laporan tersebut.'], 409);
+        json_response([
+            'error' => 'Anda sudah mendukung laporan ini.',
+            'code' => 'already_supported',
+        ], 409);
     }
     report_database_error($exception);
 }

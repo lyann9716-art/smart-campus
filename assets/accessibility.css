@@ -10,19 +10,19 @@
     border: 1px solid #cbd9dc;
     border-radius: 8px;
     padding: 5px 9px;
-    color: #155e59;
+    color: #1B3B6F;
     background: #fff;
     font: 700 12px "DM Sans", sans-serif;
     cursor: pointer;
 }
 
 .accessibility-toolbar button[aria-pressed="true"] {
-    border-color: #087e78;
-    background: #e7f5f2;
+    border-color: #1B3B6F;
+    background: #EEF3FA;
 }
 
 .accessibility-toolbar button:focus-visible {
-    outline: 3px solid #f0b429;
+    outline: 3px solid #E5A900;
     outline-offset: 2px;
 }
 
@@ -44,7 +44,7 @@ body.high-contrast [class*="bg-"] {
     box-shadow: none !important;
 }
 
-body.high-contrast :not(.leaflet-tile):not(.building-marker):not(.facility-marker) {
+body.high-contrast :not(.leaflet-tile):not(.building-marker):not(.facility-marker):not(button):not(.primary-btn) {
     color: #000 !important;
 }
 
@@ -93,4 +93,15 @@ body.high-contrast .leaflet-control {
 body.high-contrast .toast {
     background: #000 !important;
     color: #ff0 !important;
+}
+
+body.high-contrast .brand-pill,
+body.high-contrast .brand-soft-panel {
+    border-color: #000 !important;
+    background: #fff !important;
+    color: #000 !important;
+}
+
+body.high-contrast .brand-timeline-dot {
+    background: #000 !important;
 }

@@ -16,9 +16,10 @@ Prototipe pemetaan fasilitas aksesibel Universitas Bangka Belitung dengan PHP na
 3. Buka phpMyAdmin (`http://localhost/phpmyadmin`), pilih **Import**, lalu impor `smart-campus/sql/smart_kampus_db.sql`. Skrip membuat database `smart_kampus_db` dan memuat data contoh UBB. Jika database telah lebih dulu diimpor dari dump SQL lampiran proyek, jalankan `smart-campus/sql/migrate_attached_dump.sql` satu kali untuk melengkapi relasi dan sampel datanya; migrasi mempertahankan laporan yang sudah ada.
 4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql`. Migrasi ini aman dijalankan ulang; ia menambahkan kolom yang belum ada, membuat tabel yang diperlukan, menyiapkan akun admin, dan membetulkan relasi R04.
 5. Jalankan `smart-campus/sql/upgrade_v2.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan waktu penyelesaian dan catatan admin serta membuat tabel riwayat status.
-6. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
-7. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
-8. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
+6. Jalankan `smart-campus/sql/migrate_upvote_abuse_controls.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan hash sesi/IP dan indeks unik untuk mencegah dukungan ganda.
+7. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
+8. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
+9. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
 
 Untuk nama folder repository yang berbeda, sesuaikan segmen URL setelah `localhost`.
 
@@ -40,7 +41,7 @@ Semua endpoint mengembalikan JSON dan berada di bawah `smart-campus/api/`.
 | `GET get_analytics.php` | KPI, rekap gedung, prioritas berbobot urgensi/dukungan, dan daftar laporan publik |
 | `GET report_details.php?id_laporan=R01` | Detail publik, foto, catatan, dan riwayat status laporan |
 | `POST create_report.php` | Buat laporan dengan `multipart/form-data`: `id_fasilitas`, `deskripsi`, `urgensi`, dan opsional `foto_kerusakan` |
-| `POST support_report.php` | Dukung laporan; satu dukungan per laporan untuk token browser yang tersimpan di `localStorage` |
+| `POST support_report.php` | Dukung laporan; satu dukungan per laporan untuk token browser, sesi PHP, dan alamat IP (semua dibatasi melalui indeks unik; hash sesi/IP disimpan di database) |
 | `POST update_status.php` | Endpoint khusus admin; membutuhkan sesi admin dan token CSRF. Catatan admin opsional di tiap transisi, foto perbaikan opsional saat status menjadi `Selesai`. |
 | `GET/POST/PUT/DELETE facilities.php` | CRUD fasilitas khusus admin; semua permintaan memerlukan sesi admin dan token CSRF. |
 
@@ -52,13 +53,15 @@ Koordinat seed memakai `ST_SRID(POINT(longitude, latitude), 4326)`. Respons peta
 
 ## Verifikasi fitur
 
-1. Masuk ke halaman publik, gunakan kontrol **Lokasi saya** (izinkan akses GPS), klik item legenda untuk menyembunyikan/menampilkan marker, lalu cari radius untuk melihat lingkaran dan zoom peta.
-2. Kirim laporan dengan urgensi berbeda dan coba unggah foto JPG/PNG/WebP di bawah 2 MB. Periksa laporan baru, urgensi, dan dukungan pada tabel publik.
-3. Klik **Dukung** dua kali atau buka situs pada tab browser lain: dukungan kedua untuk laporan yang sama harus ditolak. Laporan berstatus **Selesai** (misalnya R05) harus memiliki tombol dukungan nonaktif.
-4. Buka `admin.php`, masuk dengan kredensial lokal, lalu cari/filter laporan, buka detail foto, lanjutkan status, dan tandai laporan selesai dengan atau tanpa foto perbaikan.
+1. Masuk ke halaman publik, gunakan kontrol **Lokasi saya** (izinkan akses GPS), klik item legenda untuk menyembunyikan/menampilkan marker, lalu cari radius untuk melihat lingkaran dan zoom peta. Toast harus mengumumkan lokasi ditemukan; tolak izin GPS untuk menguji toast kesalahan.
+2. Kirim laporan dengan urgensi berbeda dan coba unggah foto JPG/PNG/WebP di bawah 2 MB. Periksa laporan baru, urgensi, dan toast sukses pada tabel publik.
+3. Klik **Dukung** dua kali atau buka situs pada tab/browser lain: dukungan kedua untuk laporan yang sama harus ditolak dengan toast, tombol **Didukung**, dan jumlah/priority terbarui. Laporan berstatus **Selesai** (misalnya R05) harus memiliki tombol dukungan nonaktif.
+4. Buka `admin.php`, masuk dengan kredensial lokal, lalu cari/filter laporan, buka detail foto dan timeline, lanjutkan status dengan catatan, dan tandai laporan selesai dengan atau tanpa foto perbaikan. Entri baru/status baru otomatis tercatat di `report_logs`.
 5. Di admin, uji tambah/edit/hapus fasilitas; klik/geser penanda peta untuk koordinat, lalu pastikan fasilitas yang direferensikan laporan tidak dapat dihapus.
-6. Uji filter/search, ekspor CSV (termasuk karakter UTF-8), cetak/simpan PDF, dan catatan saat transisi status. Detail publik harus menampilkan foto, timeline, serta catatan.
+6. Uji filter publik (kata kunci ID/deskripsi/fasilitas, status, urgensi, gedung), tombol reset, dan empty state; ekspor CSV rekap per gedung dari halaman publik dan admin, serta ekspor laporan terfilter dari admin. Cetak/simpan PDF harus menampilkan tabel rekap dan laporan dengan layout rapi, tanpa peta/kontrol navigasi.
 7. Aktifkan kontras tinggi dan ukuran teks pada kedua halaman, muat ulang, lalu pastikan preferensi tetap aktif. Di peta, uji tautan arah dan toggle heatmap.
 8. Coba panggil `api/update_status.php` dan `api/facilities.php` tanpa sesi admin: endpoint harus menolak permintaan.
 
 Jangan publikasikan akun bawaan sebagai kredensial produksi; tambahkan pengelolaan akun dan kontrol operasional sebelum deployment publik.
+
+Kolom foto kerusakan/perbaikan dan tabel `report_logs` sudah disediakan oleh migrasi fitur aksesibilitas dan `upgrade_v2.sql`. Periksa skema dengan `SHOW COLUMNS FROM laporan_kerusakan;` dan `SHOW COLUMNS FROM report_logs;`; tidak diperlukan migrasi tambahan untuk ekspor atau timeline pada skema tersebut.
