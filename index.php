@@ -339,10 +339,10 @@
     </footer>
 </div>
 <div id="toast" class="toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
-<dialog id="public-report-dialog" aria-labelledby="public-detail-title">
+<dialog id="public-report-dialog" role="dialog" aria-modal="true" aria-labelledby="public-detail-title">
     <div class="p-5 sm:p-6">
         <div class="flex items-start justify-between gap-4">
-            <div><div class="eyebrow brand-text">Detail laporan publik</div><h2 id="public-detail-title" class="mt-1 text-xl font-bold">Laporan</h2></div>
+            <div><div class="eyebrow brand-text">Detail laporan publik</div><h2 id="public-detail-title" class="mt-1 text-xl font-bold" tabindex="-1">Laporan</h2></div>
             <div class="flex gap-2">
                 <button id="public-detail-speak" class="soft-btn" type="button" data-speech-text="" aria-label="Bacakan detail laporan" aria-pressed="false">🔊 Bacakan</button>
                 <button class="soft-btn" type="button" data-close-public-detail>Tutup</button>
@@ -382,6 +382,7 @@
     let analyticsData = null;
     let reportRows = [];
     let activeSpeechButton = null;
+    let publicDetailTrigger = null;
     let qrFacilityHandled = false;
     let monthlyReportChart = null;
 
@@ -868,7 +869,7 @@
         window.print();
     }
 
-    async function showPublicReport(reportId) {
+    async function showPublicReport(reportId, trigger) {
         try {
             const data = await request(`report_details.php?id_laporan=${encodeURIComponent(reportId)}`);
             const report = data.report;
@@ -882,11 +883,28 @@
             renderPublicPhoto($('#public-detail-before'), report.foto_kerusakan, 'Tidak ada foto kerusakan.');
             renderPublicPhoto($('#public-detail-after'), report.foto_perbaikan, 'Belum ada foto perbaikan.');
             renderPublicTimeline(report, data.timeline);
-            $('#public-report-dialog').showModal();
+            const dialog = $('#public-report-dialog');
+            publicDetailTrigger = trigger;
+            dialog.showModal();
+            $('#public-detail-title').focus();
         } catch (error) {
             notify(error.message, true);
         }
     }
+
+    const publicReportDialog = $('#public-report-dialog');
+    publicReportDialog.addEventListener('cancel', stopSpeech);
+    publicReportDialog.addEventListener('close', () => {
+        stopSpeech();
+        if (publicDetailTrigger?.isConnected) publicDetailTrigger.focus();
+        publicDetailTrigger = null;
+    });
+    publicReportDialog.addEventListener('keydown', (event) => {
+        if (!event.altKey || event.key.toLowerCase() !== 'b') return;
+        event.preventDefault();
+        const button = $('#public-detail-speak');
+        speakText(button.dataset.speechText, button);
+    });
 
     function renderAnalytics(data) {
         analyticsData = data;
@@ -1252,7 +1270,7 @@
         }
         const detailButton = event.target.closest('[data-public-report-detail]');
         if (detailButton) {
-            await showPublicReport(detailButton.dataset.publicReportDetail);
+            await showPublicReport(detailButton.dataset.publicReportDetail, detailButton);
             return;
         }
 

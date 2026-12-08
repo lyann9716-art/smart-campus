@@ -288,10 +288,10 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         </form>
     </dialog>
 
-    <dialog id="details-dialog">
+    <dialog id="details-dialog" role="dialog" aria-modal="true" aria-labelledby="detail-title">
         <div class="p-5 sm:p-6">
             <div class="flex items-start justify-between gap-4">
-                <div><div class="brand-text text-xs font-bold uppercase tracking-widest">Detail laporan</div><h2 id="detail-title" class="mt-1 text-xl font-bold">Laporan</h2></div>
+                <div><div class="brand-text text-xs font-bold uppercase tracking-widest">Detail laporan</div><h2 id="detail-title" class="mt-1 text-xl font-bold" tabindex="-1">Laporan</h2></div>
                 <div class="flex gap-2">
                     <button id="detail-speak" class="soft-btn" type="button" data-speech-text="" aria-label="Bacakan detail laporan" aria-pressed="false">🔊 Bacakan</button>
                     <button class="soft-btn" type="button" data-close-dialog="details-dialog">Tutup</button>
@@ -375,6 +375,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
     let facilityMap = null;
     let facilityMarker = null;
     let activeSpeechButton = null;
+    let detailDialogTrigger = null;
 
     function escapeHtml(value) {
         return String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -503,7 +504,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
                 <td><strong class="block text-slate-700">${escapeHtml(report.nama_gedung)}</strong><span class="text-xs text-slate-400">${escapeHtml(report.jenis_fasilitas)}</span></td>
                 <td><div class="space-y-1">${urgencyBadge(report.urgensi)}<span class="block text-xs text-slate-500">${report.jumlah_dukungan} dukungan</span></div></td>
                 <td class="text-xs">${escapeHtml(formatDate(report.waktu_lapor))}</td>
-                <td><button class="soft-btn" type="button" data-view-report="${escapeHtml(report.id_laporan)}">${hasPhotos ? 'Lihat foto' : 'Detail'}</button></td>
+                <td><button class="soft-btn whitespace-nowrap" type="button" data-view-report="${escapeHtml(report.id_laporan)}">${hasPhotos ? 'Lihat foto' : 'Detail'}</button></td>
                 <td>${statusBadge(report.status)}</td>
                 <td>${nextStatus ? `<button type="button" class="soft-btn table-action" data-update-report="${escapeHtml(report.id_laporan)}" data-next-status="${nextStatus}">Tandai ${nextStatus}</button>` : '<span class="text-xs text-emerald-700">Selesai</span>'}</td>
             </tr>`;
@@ -633,7 +634,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             </li>`).join('');
     }
 
-    async function showDetails(reportId) {
+    async function showDetails(reportId, trigger) {
         try {
             const data = await request(`report_details.php?id_laporan=${encodeURIComponent(reportId)}`);
             const report = data.report;
@@ -645,11 +646,28 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
             displayPhoto($('#detail-before'), report.foto_kerusakan, 'Tidak ada foto kerusakan.');
             displayPhoto($('#detail-after'), report.foto_perbaikan, 'Belum ada foto perbaikan.');
             renderTimeline(report, data.timeline);
-            $('#details-dialog').showModal();
+            const dialog = $('#details-dialog');
+            detailDialogTrigger = trigger;
+            dialog.showModal();
+            $('#detail-title').focus();
         } catch (error) {
             notify(error.message, true);
         }
     }
+
+    const detailsDialog = $('#details-dialog');
+    detailsDialog.addEventListener('cancel', stopSpeech);
+    detailsDialog.addEventListener('close', () => {
+        stopSpeech();
+        if (detailDialogTrigger?.isConnected) detailDialogTrigger.focus();
+        detailDialogTrigger = null;
+    });
+    detailsDialog.addEventListener('keydown', (event) => {
+        if (!event.altKey || event.key.toLowerCase() !== 'b') return;
+        event.preventDefault();
+        const button = $('#detail-speak');
+        speakText(button.dataset.speechText, button);
+    });
 
     async function updateStatus(formData) {
         await request('update_status.php', { method: 'POST', body: formData });
@@ -698,7 +716,7 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
         }
         const detailsButton = event.target.closest('[data-view-report]');
         if (detailsButton) {
-            showDetails(detailsButton.dataset.viewReport);
+            showDetails(detailsButton.dataset.viewReport, detailsButton);
             return;
         }
         const updateButton = event.target.closest('[data-update-report]');
