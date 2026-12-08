@@ -71,9 +71,6 @@ CREATE TABLE IF NOT EXISTS admins (
     dibuat_pada DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO admins (username, password_hash)
-VALUES ('admin', '$2y$10$kaU3AZSPPgJg2Mln6xHqP.cOAyJPeaM2yonzOvXu2e43B2OZq5w16');
-
 CREATE TABLE IF NOT EXISTS dukungan_laporan (
     id_laporan VARCHAR(10) NOT NULL,
     token_browser_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,

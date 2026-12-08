@@ -1,8 +1,12 @@
 'use strict';
 
-const STATIC_CACHE = 'smart-kampus-static-v1';
+const STATIC_CACHE = 'smart-kampus-static-v2';
 const CORE_ASSETS = [
     './manifest.json',
+    './assets/css/public.css',
+    './assets/css/admin.css',
+    './assets/js/public.js',
+    './assets/js/admin.js',
     './assets/accessibility.css?v=4',
     './assets/accessibility.js',
     './assets/img/ubb-favicon-32.png?v=3',

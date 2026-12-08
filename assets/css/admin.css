@@ -1,0 +1,65 @@
+:root {
+    color-scheme: light;
+    --ink: #0F172A;
+    --muted: #475569;
+    --line: #E2E8F0;
+    --brand-blue: #1B3B6F;
+    --brand-blue-hover: #142D54;
+    --brand-slate: #2C5AA0;
+    --brand-soft: #EEF3FA;
+    --brand-gold: #F5B800;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #F6F8FB; color: var(--ink); font-family: "DM Sans", sans-serif; }
+h1, h2, .brand { font-family: Manrope, sans-serif; }
+.shell { width: 100%; max-width: 1540px; margin: auto; padding: 28px 34px 52px; }
+.brand-logo { display: block; width: 40px; height: 40px; flex: 0 0 40px; border-radius: 10px; object-fit: cover; }
+.card { border: 1px solid var(--line); border-radius: 18px; background: #FFFFFF; box-shadow: 0 5px 20px #1c34440a; }
+.muted { color: var(--muted); }
+.brand-text, .brand-link { color: var(--brand-slate); }
+.brand-link { text-decoration: underline; }
+.brand-pill { border: 1px solid #DCE6F3; background: var(--brand-soft); color: var(--brand-slate); }
+.brand-timeline-dot { background: var(--brand-slate); }
+.form-control { width: 100%; border: 1px solid #D8E0EB; border-radius: 10px; padding: 10px 12px; color: #475569; background: #fff; outline: none; }
+.form-control:focus { border-color: var(--brand-slate); box-shadow: 0 0 0 3px #1B3B6F24; }
+.primary-btn { border-radius: 10px; padding: 10px 15px; color: #fff; background: var(--brand-blue); font-weight: 700; }
+.primary-btn:hover { background: var(--brand-blue-hover); }
+.soft-btn { border: 1px solid #DCE6F3; border-radius: 9px; padding: 7px 10px; color: var(--brand-blue); background: var(--brand-soft); font-size: 12px; font-weight: 700; }
+.soft-btn:hover { border-color: #B8CAE3; background: #E4ECF7; }
+.table-scroll { width: 100%; overflow-x: auto; }
+table { width: 100%; min-width: 860px; table-layout: fixed; border-collapse: collapse; text-align: left; }
+th { padding: 9px 7px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+td { overflow-wrap: anywhere; border-top: 1px solid #E8EDF4; padding: 9px 7px; color: #475569; font-size: 12px; vertical-align: middle; }
+tbody tr:hover { background: var(--brand-soft); }
+.table-action { max-width: 100%; padding: 6px 7px; line-height: 1.2; white-space: normal; }
+dialog { width: min(620px, calc(100% - 24px)); max-height: 90vh; overflow: auto; border: 0; border-radius: 18px; padding: 0; box-shadow: 0 20px 70px #15293850; }
+dialog::backdrop { background: #142b3b80; }
+#facility-map { height: 300px; border-radius: 12px; background: #e9f1ef; }
+#qr-code canvas, #qr-code img { display: block; max-width: 100%; height: auto; }
+.toast { position: fixed; right: 22px; bottom: 22px; z-index: 9999; max-width: 360px; border-left: 4px solid var(--brand-gold); border-radius: 12px; padding: 13px 17px; color: white; background: var(--brand-blue); box-shadow: 0 12px 30px #15293830; }
+.toast.error { background: #b43e3e; }
+@media print {
+    body { background: #fff !important; color: #000 !important; }
+    .shell { max-width: none; padding: 0; }
+    header, .no-print, #facility-section, #average-time-card, #toast, dialog { display: none !important; }
+    #report-section { display: block !important; }
+    .print-title { display: block !important; }
+    #report-section > .card { border: 0; box-shadow: none; padding: 0; margin-bottom: 14px; }
+    #report-section .table-scroll { overflow: visible; }
+    #report-section table { width: 100%; min-width: 0; table-layout: auto; }
+    #report-section th, #report-section td { border: 1px solid #bbb; padding: 6px; color: #000; font-size: 9pt; }
+    #reports-export-table th:nth-child(5), #reports-export-table td:nth-child(5),
+    #reports-export-table th:last-child, #reports-export-table td:last-child { display: none; }
+    #report-section td span { max-width: none; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+    body.printing-qr * { visibility: hidden !important; }
+    body.printing-qr #qr-dialog,
+    body.printing-qr #qr-dialog * { visibility: visible !important; }
+    body.printing-qr #qr-dialog {
+        position: fixed; inset: 0; display: block !important; width: 100%; max-width: none;
+        max-height: none; overflow: visible; margin: 0; border: 0; border-radius: 0;
+        padding: 24px; color: #000; background: #fff; box-shadow: none;
+    }
+    body.printing-qr #qr-dialog .qr-actions { display: none !important; }
+    body.printing-qr #qr-dialog #qr-print-title { display: block !important; }
+}
+@media (max-width: 640px) { .shell { padding: 18px 13px 32px; } }

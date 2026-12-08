@@ -14,7 +14,7 @@ Prototipe pemetaan fasilitas aksesibel Universitas Bangka Belitung dengan PHP na
 1. Letakkan repository di folder web server, misalnya `C:\xampp\htdocs\smart-campus` atau `C:\laragon\www\smart-campus`.
 2. Jalankan Apache dan MySQL dari XAMPP/Laragon.
 3. Buka phpMyAdmin (`http://localhost/phpmyadmin`), pilih **Import**, lalu impor `smart-campus/sql/smart_kampus_db.sql`. Skrip membuat database `smart_kampus_db` dan memuat data contoh UBB. Jika database telah lebih dulu diimpor dari dump SQL lampiran proyek, jalankan `smart-campus/sql/migrate_attached_dump.sql` satu kali untuk melengkapi relasi dan sampel datanya; migrasi mempertahankan laporan yang sudah ada.
-4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql`. Migrasi ini aman dijalankan ulang; ia menambahkan kolom yang belum ada, membuat tabel yang diperlukan, menyiapkan akun admin, dan membetulkan relasi R04.
+4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql`. Migrasi ini aman dijalankan ulang; ia menambahkan kolom yang belum ada, membuat tabel yang diperlukan tanpa membuat akun admin bawaan, dan membetulkan relasi R04.
 5. Jalankan `smart-campus/sql/upgrade_v2.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan waktu penyelesaian dan catatan admin serta membuat tabel riwayat status.
 6. Jalankan `smart-campus/sql/migrate_upvote_abuse_controls.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan hash sesi/IP dan indeks unik untuk mencegah dukungan ganda.
 7. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
@@ -25,10 +25,20 @@ Untuk nama folder repository yang berbeda, sesuaikan segmen URL setelah `localho
 
 ### Akun admin lokal
 
-- Nama pengguna: `admin`
-- Kata sandi: `SmartKampus!2026`
+- Migrasi tidak membuat akun admin dengan kredensial bawaan. Buat hash kata sandi secara lokal menggunakan PHP CLI di terminal privat, lalu ketik kata sandi unik saat diminta:
 
-Akun ini untuk pengujian lokal setelah migrasi dijalankan. Ganti kredensial bawaan sebelum aplikasi dipublikasikan.
+  ```sh
+  php -r "echo password_hash(trim(fgets(STDIN)), PASSWORD_DEFAULT), PHP_EOL;"
+  ```
+
+- Salin hash yang dihasilkan (bukan kata sandi) ke perintah berikut di phpMyAdmin, lalu ganti kedua placeholder:
+
+  ```sql
+  INSERT INTO admins (username, password_hash)
+  VALUES ('<nama-pengguna-unik>', '<hash-yang-dihasilkan>');
+  ```
+
+- Untuk database lama yang sudah menjalankan migrasi versi sebelumnya, segera ganti hash akun admin bawaan dengan hash baru melalui `UPDATE admins SET password_hash = '<hash-yang-dihasilkan>' WHERE username = 'admin';` atau hapus akun itu jika tidak digunakan. Jangan publikasikan kredensial atau hash.
 
 ## Endpoint API
 
@@ -62,6 +72,6 @@ Koordinat seed memakai `ST_SRID(POINT(longitude, latitude), 4326)`. Respons peta
 7. Aktifkan kontras tinggi dan ukuran teks pada kedua halaman, muat ulang, lalu pastikan preferensi tetap aktif. Di peta, uji tautan arah dan toggle heatmap.
 8. Coba panggil `api/update_status.php` dan `api/facilities.php` tanpa sesi admin: endpoint harus menolak permintaan.
 
-Jangan publikasikan akun bawaan sebagai kredensial produksi; tambahkan pengelolaan akun dan kontrol operasional sebelum deployment publik.
+Tambahkan pengelolaan akun dan kontrol operasional sebelum deployment publik.
 
 Kolom foto kerusakan/perbaikan dan tabel `report_logs` sudah disediakan oleh migrasi fitur aksesibilitas dan `upgrade_v2.sql`. Periksa skema dengan `SHOW COLUMNS FROM laporan_kerusakan;` dan `SHOW COLUMNS FROM report_logs;`; tidak diperlukan migrasi tambahan untuk ekspor atau timeline pada skema tersebut.
