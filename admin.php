@@ -2,20 +2,25 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/admin_auth.php';
-require_once __DIR__ . '/config/rate_limit.php';
-header('Cache-Control: no-store');
-
+require_once __DIR__ . '/config/runtime.php';
 if (admin_https_enforced() && !is_https_request()) {
     http_response_code(403);
     header('Content-Type: text/plain; charset=utf-8');
     exit('Akses admin hanya tersedia melalui HTTPS.');
 }
 
+require_once __DIR__ . '/admin_auth.php';
+require_once __DIR__ . '/config/rate_limit.php';
+header('Cache-Control: no-store');
+
 $loginError = '';
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $csrfInput = $_POST['_csrf'] ?? '';
-    if (!is_valid_admin_csrf_token(is_string($csrfInput) ? $csrfInput : '')) {
+    if (!request_origin_is_allowed()) {
+        http_response_code(403);
+        $loginError = 'Asal permintaan tidak diizinkan.';
+    } elseif (!is_valid_admin_csrf_token(is_string($csrfInput) ? $csrfInput : '')) {
+        http_response_code(403);
         $loginError = 'Sesi tidak valid. Muat ulang halaman dan coba lagi.';
     } elseif (($_POST['action'] ?? '') === 'login') {
         $usernameInput = $_POST['username'] ?? '';
@@ -75,8 +80,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
         }
     } elseif (($_POST['action'] ?? '') === 'logout' && is_admin_authenticated()) {
-        unset($_SESSION['admin_id'], $_SESSION['admin_username'], $_SESSION['csrf_token']);
-        session_regenerate_id(true);
+        destroy_admin_session();
         header('Location: admin.php');
         exit;
     } else {
@@ -100,10 +104,10 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
     <meta name="csrf-token" content="<?= $csrfToken ?>">
     <?php endif; ?>
     <title>Admin | Smart Kampus UBB</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K" crossorigin="anonymous"></script>
     <link rel="stylesheet" href="assets/accessibility.css?v=4">
     <?php if (is_admin_authenticated()): ?>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
     <?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -338,8 +342,8 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
 </div>
 <script src="assets/accessibility.js"></script>
 <?php if (is_admin_authenticated()): ?>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
 <script src="assets/js/admin.js"></script>
 <?php endif; ?>
 </body>

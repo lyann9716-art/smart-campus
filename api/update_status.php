@@ -12,18 +12,26 @@ $adminIdentity = (string) $_SESSION['admin_id'] . "\0" . $clientIp;
 enforce_rate_limit($pdo, 'update-status-minute', $adminIdentity, 15, 60);
 enforce_rate_limit($pdo, 'update-status-hour', $adminIdentity, 60, 3600);
 $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
-$body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
-$reportId = trim((string) ($body['id_laporan'] ?? ''));
-$newStatus = trim((string) ($body['status'] ?? ''));
-$adminNote = trim((string) ($body['catatan_admin'] ?? ''));
+if (str_starts_with($contentType, 'multipart/form-data')) {
+    $body = $_POST;
+} elseif (str_starts_with($contentType, 'application/json')) {
+    $body = read_json_body();
+} else {
+    json_response(['error' => 'Gunakan multipart/form-data atau application/json.'], 415);
+}
+$reportId = request_string_field($body, 'id_laporan');
+$newStatus = request_string_field($body, 'status');
+$adminNote = array_key_exists('catatan_admin', $body)
+    ? request_string_field($body, 'catatan_admin')
+    : '';
 
-if ($reportId === '' || strlen($reportId) > 10) {
+if ($reportId === null || $reportId === '' || strlen($reportId) > 10) {
     json_response(['error' => 'ID laporan tidak valid.'], 422);
 }
-if (!in_array($newStatus, ['Menunggu', 'Diproses', 'Selesai'], true)) {
+if ($newStatus === null || !in_array($newStatus, ['Menunggu', 'Diproses', 'Selesai'], true)) {
     json_response(['error' => 'Status laporan tidak valid.'], 422);
 }
-if (mb_strlen($adminNote, 'UTF-8') > 500) {
+if ($adminNote === null || mb_strlen($adminNote, 'UTF-8') > 500) {
     json_response(['error' => 'Catatan admin maksimal 500 karakter.'], 422);
 }
 

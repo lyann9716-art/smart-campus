@@ -5,23 +5,32 @@ declare(strict_types=1);
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/photo_upload.php';
 require_method('POST');
+require_public_write();
 $pdo = database();
 $clientIp = rate_limit_client_ip();
 enforce_rate_limit($pdo, 'create-report-minute', $clientIp, 3, 60);
 enforce_rate_limit($pdo, 'create-report-hour', $clientIp, 10, 3600);
 $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
-$body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
-$facilityId = trim((string) ($body['id_fasilitas'] ?? ''));
-$description = trim((string) ($body['deskripsi'] ?? ''));
-$urgency = trim((string) ($body['urgensi'] ?? 'Sedang'));
+if (str_starts_with($contentType, 'multipart/form-data')) {
+    $body = $_POST;
+} elseif (str_starts_with($contentType, 'application/json')) {
+    $body = read_json_body();
+} else {
+    json_response(['error' => 'Gunakan multipart/form-data atau application/json.'], 415);
+}
+$facilityId = request_string_field($body, 'id_fasilitas');
+$description = request_string_field($body, 'deskripsi');
+$urgency = array_key_exists('urgensi', $body)
+    ? request_string_field($body, 'urgensi')
+    : 'Sedang';
 
-if ($facilityId === '' || strlen($facilityId) > 10) {
+if ($facilityId === null || $facilityId === '' || strlen($facilityId) > 10) {
     json_response(['error' => 'Pilih fasilitas yang akan dilaporkan.'], 422);
 }
-if ($description === '' || mb_strlen($description) > 5000) {
+if ($description === null || $description === '' || mb_strlen($description, 'UTF-8') > 5000) {
     json_response(['error' => 'Deskripsi wajib diisi (maksimal 5.000 karakter).'], 422);
 }
-if (!in_array($urgency, ['Ringan', 'Sedang', 'Kritis'], true)) {
+if ($urgency === null || !in_array($urgency, ['Ringan', 'Sedang', 'Kritis'], true)) {
     json_response(['error' => 'Tingkat urgensi tidak valid.'], 422);
 }
 

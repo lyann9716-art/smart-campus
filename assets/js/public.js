@@ -2,6 +2,7 @@
     'use strict';
     const api = 'api/';
     const $ = (selector) => document.querySelector(selector);
+    const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
     const map = L.map('map', { scrollWheelZoom: false }).setView([-2.069222, 106.078111], 17);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 20,
@@ -29,7 +30,7 @@
     }
 
     async function request(url, options = {}) {
-        const headers = { ...(options.headers || {}) };
+        const headers = { 'X-CSRF-Token': csrfToken, ...(options.headers || {}) };
         if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
         const response = await fetch(api + url, { ...options, headers });
         const payload = await response.json();

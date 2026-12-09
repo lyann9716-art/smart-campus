@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 require_method('POST');
-require_once __DIR__ . '/../admin_auth.php';
+$contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
+if (!str_starts_with($contentType, 'application/json')) {
+    json_response(['error' => 'Gunakan application/json untuk mengirim dukungan.'], 415);
+}
+require_public_write();
 $body = read_json_body();
-$reportId = trim((string) ($body['id_laporan'] ?? ''));
-$browserToken = trim((string) ($body['token_browser'] ?? ''));
+$reportId = request_string_field($body, 'id_laporan');
+$browserToken = request_string_field($body, 'token_browser');
 
-if ($reportId === '' || strlen($reportId) > 10) {
+if ($reportId === null || $reportId === '' || strlen($reportId) > 10) {
     json_response(['error' => 'ID laporan tidak valid.'], 422);
 }
-if (!preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
+if ($browserToken === null || !preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
     json_response(['error' => 'Token browser tidak valid. Muat ulang halaman dan coba lagi.'], 422);
 }
 
-if (admin_https_enforced() && !is_https_request()) {
-    json_response(['error' => 'Endpoint dukungan hanya tersedia melalui HTTPS.'], 403);
-}
 $pdo = database();
 $clientIp = rate_limit_client_ip();
 $sessionHash = hash('sha256', session_id());

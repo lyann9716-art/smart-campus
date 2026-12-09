@@ -2,20 +2,10 @@
 
 declare(strict_types=1);
 
-function admin_https_enforced(): bool
-{
-    return getenv('SMART_KAMPUS_REQUIRE_HTTPS') === '1';
-}
-
-function is_https_request(): bool
-{
-    $https = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
-    $scheme = strtolower((string) ($_SERVER['REQUEST_SCHEME'] ?? ''));
-
-    return ($https !== '' && $https !== 'off' && $https !== '0') || $scheme === 'https';
-}
+require_once __DIR__ . '/config/runtime.php';
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    $isHttps = is_https_request();
     $scriptDirectory = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/')));
     $sessionPath = preg_replace('~/api$~', '', $scriptDirectory) ?: '/';
     if ($sessionPath[0] !== '/') {
@@ -29,7 +19,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => $sessionPath,
-        'secure' => is_https_request(),
+        'secure' => $isHttps === true,
         'httponly' => true,
         'samesite' => 'Lax',
     ]);
@@ -47,7 +37,10 @@ function is_admin_authenticated(): bool
 
 function admin_csrf_token(): string
 {
-    if (!isset($_SESSION['csrf_token'])) {
+    if (!isset($_SESSION['csrf_token'])
+        || !is_string($_SESSION['csrf_token'])
+        || !preg_match('/^[a-f0-9]{64}$/', $_SESSION['csrf_token'])
+    ) {
         $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
     }
 
@@ -59,4 +52,30 @@ function is_valid_admin_csrf_token(string $token): bool
     return isset($_SESSION['csrf_token'])
         && $token !== ''
         && hash_equals($_SESSION['csrf_token'], $token);
+}
+
+function destroy_admin_session(): void
+{
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+        return;
+    }
+
+    $cookie = session_get_cookie_params();
+    $_SESSION = [];
+    if (ini_get('session.use_cookies')) {
+        $deleted = setcookie(session_name(), '', [
+            'expires' => time() - 42000,
+            'path' => $cookie['path'],
+            'domain' => $cookie['domain'],
+            'secure' => $cookie['secure'],
+            'httponly' => $cookie['httponly'],
+            'samesite' => $cookie['samesite'] ?? 'Lax',
+        ]);
+        if (!$deleted) {
+            throw new RuntimeException('Admin session cookie could not be cleared.');
+        }
+    }
+    if (!session_destroy()) {
+        throw new RuntimeException('Admin session could not be destroyed.');
+    }
 }

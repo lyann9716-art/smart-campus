@@ -2,11 +2,19 @@
 
 declare(strict_types=1);
 
-$dbHost = getenv('SMART_KAMPUS_DB_HOST') ?: '127.0.0.1';
-$dbPort = getenv('SMART_KAMPUS_DB_PORT') ?: '3306';
-$dbName = getenv('SMART_KAMPUS_DB_NAME') ?: 'smart_kampus_db';
-$dbUser = getenv('SMART_KAMPUS_DB_USER') ?: 'root';
-$dbPass = getenv('SMART_KAMPUS_DB_PASS') ?: '';
+require_once __DIR__ . '/runtime.php';
+
+$dbHost = smart_kampus_env('SMART_KAMPUS_DB_HOST', '127.0.0.1') ?? '127.0.0.1';
+$dbPort = smart_kampus_env('SMART_KAMPUS_DB_PORT', '3306') ?? '3306';
+$dbName = smart_kampus_env('SMART_KAMPUS_DB_NAME', 'smart_kampus_db') ?? 'smart_kampus_db';
+$dbUser = smart_kampus_env('SMART_KAMPUS_DB_USER');
+$dbPass = smart_kampus_env('SMART_KAMPUS_DB_PASS', '') ?? '';
+if ($dbUser === null || ($dbUser === '' && smart_kampus_environment() !== 'local')) {
+    throw new RuntimeException('SMART_KAMPUS_DB_USER must be configured.');
+}
+if (smart_kampus_environment() !== 'local' && $dbPass === '') {
+    throw new RuntimeException('SMART_KAMPUS_DB_PASS must be configured in production.');
+}
 
 try {
     return new PDO(
