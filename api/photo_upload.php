@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
-function store_report_photo(?array $file, string $kind): ?string
+function store_report_photo(PDO $pdo, ?array $file, string $kind): ?string
 {
     if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
     }
+
+    $clientIp = rate_limit_client_ip();
+    enforce_rate_limit($pdo, 'photo-upload-minute', $clientIp, 5, 60);
+    enforce_rate_limit($pdo, 'photo-upload-hour', $clientIp, 20, 3600);
 
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         json_response(['error' => 'Foto gagal diunggah. Pastikan ukuran maksimal 2 MB.'], 422);

@@ -17,13 +17,29 @@ Prototipe pemetaan fasilitas aksesibel Universitas Bangka Belitung dengan PHP na
 4. Pilih database `smart_kampus_db` di phpMyAdmin, buka tab **Import**, lalu jalankan `smart-campus/sql/migrate_accessibility_features.sql`. Migrasi ini aman dijalankan ulang; ia menambahkan kolom yang belum ada, membuat tabel yang diperlukan tanpa membuat akun admin bawaan, dan membetulkan relasi R04.
 5. Jalankan `smart-campus/sql/upgrade_v2.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan waktu penyelesaian dan catatan admin serta membuat tabel riwayat status.
 6. Jalankan `smart-campus/sql/migrate_upvote_abuse_controls.sql` pada database `smart_kampus_db`. Migrasi idempoten ini menambahkan hash sesi/IP dan indeks unik untuk mencegah dukungan ganda.
-7. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
-8. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
-9. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
+7. Jalankan `smart-campus/sql/migrate_rate_limits.sql` pada database `smart_kampus_db` untuk membuat penyimpanan rate limit.
+8. Pastikan PHP dapat menulis ke folder `smart-campus/uploads/laporan/`. Jika PHP menolak unggahan karena konfigurasi batas ukuran, set `upload_max_filesize` dan `post_max_size` ke setidaknya `3M` di `php.ini`, lalu restart Apache.
+9. Periksa host, port, nama database, pengguna, dan kata sandi di `smart-campus/config/db.php`. Nilai bawaan cocok dengan instalasi XAMPP standar (`127.0.0.1:3306`, pengguna `root`, tanpa kata sandi). Pengaturan dapat dioverride melalui `SMART_KAMPUS_DB_HOST`, `SMART_KAMPUS_DB_PORT`, `SMART_KAMPUS_DB_NAME`, `SMART_KAMPUS_DB_USER`, dan `SMART_KAMPUS_DB_PASS`.
+10. Buka `http://localhost/smart-campus/`. Halaman admin berada di `http://localhost/smart-campus/admin.php`.
 
 Untuk nama folder repository yang berbeda, sesuaikan segmen URL setelah `localhost`.
 
 Untuk deployment HTTPS, atur environment variable `SMART_KAMPUS_REQUIRE_HTTPS=1` pada PHP/Apache. Halaman admin dan endpoint admin/mutasi serta endpoint dukungan akan menolak HTTP; cookie sesi juga memakai atribut `Secure` ketika PHP mendeteksi HTTPS. Pastikan reverse proxy meneruskan skema HTTPS ke PHP melalui konfigurasi server tepercaya. Biarkan variabel tidak disetel untuk pengembangan lokal HTTP.
+
+Rate limit menggunakan tabel MySQL `api_rate_limits`; jika belum menjalankan migrasi tabel tersebut, request yang dibatasi akan gagal tertutup hingga migrasi dijalankan. Secara default alamat klien hanya diambil dari `REMOTE_ADDR`. Jika aplikasi berada di belakang reverse proxy, set `SMART_KAMPUS_RATE_LIMIT_TRUSTED_PROXIES` ke daftar alamat IP proxy tepercaya yang dipisahkan koma; jangan daftarkan alamat klien publik. Header `X-Forwarded-For` diabaikan jika koneksi tidak berasal dari proxy tepercaya.
+
+### Batas permintaan
+
+| Aksi | Batas | Kunci |
+| --- | --- | --- |
+| Login admin | 5 percobaan per menit per IP/akun; 20 per menit per IP | Percobaan autentikasi (termasuk yang berhasil) |
+| Kirim laporan | 3 per menit dan 10 per jam | IP klien |
+| Unggah foto laporan/perbaikan | 5 per menit dan 20 per jam | IP klien; berlaku untuk helper upload di `create_report.php` dan `update_status.php` |
+| Ubah status admin | 15 per menit dan 60 per jam | ID admin + IP |
+| Dukungan laporan | 30 per menit dan 120 per jam per IP; 10 per menit per sesi | IP dan sesi; selain pencegahan dukungan ganda |
+| Pencarian radius | 30 per menit | IP klien |
+
+Endpoint API mengembalikan JSON `429` dan header `Retry-After` ketika batas terlampaui. Form login menampilkan pesan dengan waktu tunggu dan status `429`.
 
 ### Akun admin lokal
 

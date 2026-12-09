@@ -19,10 +19,13 @@ if (!preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
 if (admin_https_enforced() && !is_https_request()) {
     json_response(['error' => 'Endpoint dukungan hanya tersedia melalui HTTPS.'], 403);
 }
-$sessionHash = hash('sha256', session_id());
-$clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-$ipHash = filter_var($clientIp, FILTER_VALIDATE_IP) ? hash('sha256', $clientIp) : null;
 $pdo = database();
+$clientIp = rate_limit_client_ip();
+$sessionHash = hash('sha256', session_id());
+$ipHash = filter_var($clientIp, FILTER_VALIDATE_IP) ? hash('sha256', $clientIp) : null;
+enforce_rate_limit($pdo, 'support-ip-minute', $clientIp, 30, 60);
+enforce_rate_limit($pdo, 'support-ip-hour', $clientIp, 120, 3600);
+enforce_rate_limit($pdo, 'support-session-minute', $sessionHash, 10, 60);
 
 try {
     $pdo->beginTransaction();

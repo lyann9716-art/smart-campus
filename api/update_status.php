@@ -6,6 +6,11 @@ require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/photo_upload.php';
 require_method('POST');
 require_admin_api();
+$pdo = database();
+$clientIp = rate_limit_client_ip();
+$adminIdentity = (string) $_SESSION['admin_id'] . "\0" . $clientIp;
+enforce_rate_limit($pdo, 'update-status-minute', $adminIdentity, 15, 60);
+enforce_rate_limit($pdo, 'update-status-hour', $adminIdentity, 60, 3600);
 $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
 $body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
 $reportId = trim((string) ($body['id_laporan'] ?? ''));
@@ -22,7 +27,6 @@ if (mb_strlen($adminNote, 'UTF-8') > 500) {
     json_response(['error' => 'Catatan admin maksimal 500 karakter.'], 422);
 }
 
-$pdo = database();
 $repairPhotoPath = null;
 
 try {
@@ -48,6 +52,7 @@ try {
 
     if ($newStatus === 'Selesai') {
         $repairPhotoPath = store_report_photo(
+            $pdo,
             isset($_FILES['foto_perbaikan']) ? $_FILES['foto_perbaikan'] : null,
             'repair'
         );

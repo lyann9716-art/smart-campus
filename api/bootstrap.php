@@ -6,6 +6,8 @@ header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: no-store');
 
+require_once __DIR__ . '/../config/rate_limit.php';
+
 function json_response(array $payload, int $status = 200): never
 {
     http_response_code($status);
@@ -54,6 +56,28 @@ function require_admin_api(): void
     $csrfToken = (string) ($_SERVER['HTTP_X_CSRF_TOKEN'] ?? '');
     if (!is_valid_admin_csrf_token($csrfToken)) {
         json_response(['error' => 'Token keamanan tidak valid. Muat ulang halaman admin dan coba lagi.'], 403);
+    }
+}
+
+function enforce_rate_limit(
+    PDO $pdo,
+    string $scope,
+    string $identity,
+    int $limit,
+    int $windowSeconds
+): void {
+    try {
+        $retryAfter = consume_rate_limit($pdo, $scope, $identity, $limit, $windowSeconds);
+    } catch (PDOException $exception) {
+        report_database_error($exception);
+    }
+
+    if ($retryAfter > 0) {
+        header('Retry-After: ' . $retryAfter);
+        json_response([
+            'error' => 'Terlalu banyak permintaan. Silakan coba lagi setelah batas waktu berakhir.',
+            'retry_after' => $retryAfter,
+        ], 429);
     }
 }
 

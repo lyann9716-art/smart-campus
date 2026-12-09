@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/admin_auth.php';
+require_once __DIR__ . '/config/rate_limit.php';
 header('Cache-Control: no-store');
 
 if (admin_https_enforced() && !is_https_request()) {
@@ -13,7 +14,8 @@ if (admin_https_enforced() && !is_https_request()) {
 
 $loginError = '';
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-    if (!is_valid_admin_csrf_token((string) ($_POST['_csrf'] ?? ''))) {
+    $csrfInput = $_POST['_csrf'] ?? '';
+    if (!is_valid_admin_csrf_token(is_string($csrfInput) ? $csrfInput : '')) {
         $loginError = 'Sesi tidak valid. Muat ulang halaman dan coba lagi.';
     } elseif (($_POST['action'] ?? '') === 'login') {
         $usernameInput = $_POST['username'] ?? '';
@@ -25,31 +27,48 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         } else {
             try {
                 $pdo = require __DIR__ . '/config/db.php';
-                $statement = $pdo->prepare(
-                    'SELECT id_admin, username, password_hash FROM admins WHERE username = :username'
+                $clientIp = rate_limit_client_ip();
+                $accountRetryAfter = consume_rate_limit(
+                    $pdo,
+                    'admin-login-account',
+                    $clientIp . "\0" . strtolower($username),
+                    5,
+                    60
                 );
-                $statement->execute(['username' => $username]);
-                $admin = $statement->fetch();
-                if ($admin !== false && password_verify($password, $admin['password_hash'])) {
-                    if (password_needs_rehash($admin['password_hash'], PASSWORD_DEFAULT)) {
-                        $rehash = $pdo->prepare(
-                            'UPDATE admins SET password_hash = :password_hash WHERE id_admin = :id_admin'
-                        );
-                        $rehash->execute([
-                            'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-                            'id_admin' => (int) $admin['id_admin'],
-                        ]);
+                $ipRetryAfter = consume_rate_limit($pdo, 'admin-login-ip', $clientIp, 20, 60);
+                $retryAfter = max($accountRetryAfter, $ipRetryAfter);
+
+                if ($retryAfter > 0) {
+                    http_response_code(429);
+                    header('Retry-After: ' . $retryAfter);
+                    $loginError = "Terlalu banyak percobaan masuk. Coba lagi dalam {$retryAfter} detik.";
+                } else {
+                    $statement = $pdo->prepare(
+                        'SELECT id_admin, username, password_hash FROM admins WHERE username = :username'
+                    );
+                    $statement->execute(['username' => $username]);
+                    $admin = $statement->fetch();
+                    if ($admin !== false && password_verify($password, $admin['password_hash'])) {
+                        if (password_needs_rehash($admin['password_hash'], PASSWORD_DEFAULT)) {
+                            $rehash = $pdo->prepare(
+                                'UPDATE admins SET password_hash = :password_hash WHERE id_admin = :id_admin'
+                            );
+                            $rehash->execute([
+                                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
+                                'id_admin' => (int) $admin['id_admin'],
+                            ]);
+                        }
+                        if (!session_regenerate_id(true)) {
+                            throw new RuntimeException('Admin session ID rotation failed.');
+                        }
+                        $_SESSION['admin_id'] = (int) $admin['id_admin'];
+                        $_SESSION['admin_username'] = $admin['username'];
+                        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                        header('Location: admin.php');
+                        exit;
                     }
-                    if (!session_regenerate_id(true)) {
-                        throw new RuntimeException('Admin session ID rotation failed.');
-                    }
-                    $_SESSION['admin_id'] = (int) $admin['id_admin'];
-                    $_SESSION['admin_username'] = $admin['username'];
-                    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-                    header('Location: admin.php');
-                    exit;
+                    $loginError = 'Nama pengguna atau kata sandi tidak sesuai.';
                 }
-                $loginError = 'Nama pengguna atau kata sandi tidak sesuai.';
             } catch (PDOException | RuntimeException $exception) {
                 error_log('Smart Kampus admin login failed: ' . $exception->getMessage());
                 $loginError = 'Layanan admin tidak dapat diakses. Periksa koneksi basis data.';

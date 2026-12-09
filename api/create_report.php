@@ -5,6 +5,10 @@ declare(strict_types=1);
 require __DIR__ . '/bootstrap.php';
 require __DIR__ . '/photo_upload.php';
 require_method('POST');
+$pdo = database();
+$clientIp = rate_limit_client_ip();
+enforce_rate_limit($pdo, 'create-report-minute', $clientIp, 3, 60);
+enforce_rate_limit($pdo, 'create-report-hour', $clientIp, 10, 3600);
 $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
 $body = str_starts_with($contentType, 'multipart/form-data') ? $_POST : read_json_body();
 $facilityId = trim((string) ($body['id_fasilitas'] ?? ''));
@@ -21,8 +25,11 @@ if (!in_array($urgency, ['Ringan', 'Sedang', 'Kritis'], true)) {
     json_response(['error' => 'Tingkat urgensi tidak valid.'], 422);
 }
 
-$pdo = database();
-$photoPath = store_report_photo(isset($_FILES['foto_kerusakan']) ? $_FILES['foto_kerusakan'] : null, 'damage');
+$photoPath = store_report_photo(
+    $pdo,
+    isset($_FILES['foto_kerusakan']) ? $_FILES['foto_kerusakan'] : null,
+    'damage'
+);
 
 try {
     $pdo->beginTransaction();
