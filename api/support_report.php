@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 require_method('POST');
+require_once __DIR__ . '/../admin_auth.php';
 $body = read_json_body();
 $reportId = trim((string) ($body['id_laporan'] ?? ''));
 $browserToken = trim((string) ($body['token_browser'] ?? ''));
@@ -15,8 +16,8 @@ if (!preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
     json_response(['error' => 'Token browser tidak valid. Muat ulang halaman dan coba lagi.'], 422);
 }
 
-if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+if (admin_https_enforced() && !is_https_request()) {
+    json_response(['error' => 'Endpoint dukungan hanya tersedia melalui HTTPS.'], 403);
 }
 $sessionHash = hash('sha256', session_id());
 $clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '');

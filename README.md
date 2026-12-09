@@ -23,6 +23,8 @@ Prototipe pemetaan fasilitas aksesibel Universitas Bangka Belitung dengan PHP na
 
 Untuk nama folder repository yang berbeda, sesuaikan segmen URL setelah `localhost`.
 
+Untuk deployment HTTPS, atur environment variable `SMART_KAMPUS_REQUIRE_HTTPS=1` pada PHP/Apache. Halaman admin dan endpoint admin/mutasi serta endpoint dukungan akan menolak HTTP; cookie sesi juga memakai atribut `Secure` ketika PHP mendeteksi HTTPS. Pastikan reverse proxy meneruskan skema HTTPS ke PHP melalui konfigurasi server tepercaya. Biarkan variabel tidak disetel untuk pengembangan lokal HTTP.
+
 ### Akun admin lokal
 
 - Migrasi tidak membuat akun admin dengan kredensial bawaan. Buat hash kata sandi secara lokal menggunakan PHP CLI di terminal privat, lalu ketik kata sandi unik saat diminta:

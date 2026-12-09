@@ -43,6 +43,10 @@ function require_method(string $method): void
 function require_admin_api(): void
 {
     require_once __DIR__ . '/../admin_auth.php';
+    if (admin_https_enforced() && !is_https_request()) {
+        json_response(['error' => 'Endpoint admin hanya tersedia melalui HTTPS.'], 403);
+    }
+
     if (!is_admin_authenticated()) {
         json_response(['error' => 'Silakan masuk sebagai admin terlebih dahulu.'], 401);
     }
