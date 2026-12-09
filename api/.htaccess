@@ -1,5 +1,5 @@
 Options -Indexes
 
-<FilesMatch "^(?:bootstrap|photo_upload)\.php$|.*\.sql$">
+<FilesMatch "^(bootstrap|.*\.sql)$">
     Require all denied
 </FilesMatch>

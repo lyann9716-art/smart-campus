@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 require_method('GET');
-$pdo = database();
-enforce_rate_limit($pdo, 'radius-search-minute', rate_limit_client_ip(), 30, 60);
 
 $rawBuildingId = $_GET['id_gedung'] ?? 'G01';
 $rawRadius = $_GET['radius'] ?? '50';
@@ -19,6 +17,8 @@ if ($buildingId === '' || strlen($buildingId) > 10
     json_response(['error' => 'Pilih gedung dan radius antara 10 hingga 5.000 meter.'], 400);
 }
 $radius = (float) $radius;
+
+$pdo = database();
 
 try {
     $buildingStatement = $pdo->prepare(

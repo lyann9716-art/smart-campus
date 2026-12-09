@@ -2,15 +2,11 @@
 
 declare(strict_types=1);
 
-function store_report_photo(PDO $pdo, ?array $file, string $kind): ?string
+function store_report_photo(?array $file, string $kind): ?string
 {
     if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return null;
     }
-
-    $clientIp = rate_limit_client_ip();
-    enforce_rate_limit($pdo, 'photo-upload-minute', $clientIp, 5, 60);
-    enforce_rate_limit($pdo, 'photo-upload-hour', $clientIp, 20, 3600);
 
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         json_response(['error' => 'Foto gagal diunggah. Pastikan ukuran maksimal 2 MB.'], 422);
@@ -29,24 +25,12 @@ function store_report_photo(PDO $pdo, ?array $file, string $kind): ?string
     $fileInfo = new finfo(FILEINFO_MIME_TYPE);
     $mimeType = finfo_file($fileInfo, $temporaryPath);
     $extensions = [
-        'image/jpeg' => ['extension' => 'jpg', 'type' => IMAGETYPE_JPEG],
-        'image/png' => ['extension' => 'png', 'type' => IMAGETYPE_PNG],
-        'image/webp' => ['extension' => 'webp', 'type' => IMAGETYPE_WEBP],
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/webp' => 'webp',
     ];
-    if (!is_string($mimeType) || !isset($extensions[$mimeType])) {
+    if (!isset($extensions[$mimeType])) {
         json_response(['error' => 'Format foto harus JPG, PNG, atau WebP.'], 422);
-    }
-    $imageInfo = @getimagesize($temporaryPath);
-    if ($imageInfo === false
-        || ($imageInfo['mime'] ?? '') !== $mimeType
-        || ($imageInfo[2] ?? null) !== $extensions[$mimeType]['type']
-        || ($imageInfo[0] ?? 0) < 1
-        || ($imageInfo[1] ?? 0) < 1
-        || $imageInfo[0] > 8000
-        || $imageInfo[1] > 8000
-        || $imageInfo[0] * $imageInfo[1] > 20000000
-    ) {
-        json_response(['error' => 'Isi berkas bukan gambar yang valid atau dimensinya terlalu besar.'], 422);
     }
 
     $uploadDirectory = __DIR__ . '/../uploads/laporan';
@@ -57,7 +41,7 @@ function store_report_photo(PDO $pdo, ?array $file, string $kind): ?string
         json_response(['error' => 'Direktori penyimpanan foto tidak dapat ditulisi.'], 500);
     }
 
-    $filename = $kind . '-' . bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType]['extension'];
+    $filename = $kind . '-' . bin2hex(random_bytes(16)) . '.' . $extensions[$mimeType];
     if (!@move_uploaded_file($temporaryPath, $uploadDirectory . '/' . $filename)) {
         json_response(['error' => 'Foto tidak dapat disimpan.'], 500);
     }

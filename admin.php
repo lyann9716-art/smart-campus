@@ -2,89 +2,41 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/config/runtime.php';
-if (admin_https_enforced() && !is_https_request()) {
-    http_response_code(403);
-    header('Content-Type: text/plain; charset=utf-8');
-    exit('Akses admin hanya tersedia melalui HTTPS.');
-}
-
 require_once __DIR__ . '/admin_auth.php';
-require_once __DIR__ . '/config/rate_limit.php';
 header('Cache-Control: no-store');
 
 $loginError = '';
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
-    $csrfInput = $_POST['_csrf'] ?? '';
-    if (!request_origin_is_allowed()) {
-        http_response_code(403);
-        $loginError = 'Asal permintaan tidak diizinkan.';
-    } elseif (!is_valid_admin_csrf_token(is_string($csrfInput) ? $csrfInput : '')) {
-        http_response_code(403);
+    if (!is_valid_admin_csrf_token((string) ($_POST['_csrf'] ?? ''))) {
         $loginError = 'Sesi tidak valid. Muat ulang halaman dan coba lagi.';
     } elseif (($_POST['action'] ?? '') === 'login') {
-        $usernameInput = $_POST['username'] ?? '';
-        $passwordInput = $_POST['password'] ?? '';
-        $username = is_string($usernameInput) ? trim($usernameInput) : '';
-        $password = is_string($passwordInput) ? $passwordInput : '';
-        if ($username === '' || strlen($username) > 64 || strlen($password) > 4096) {
-            $loginError = 'Nama pengguna atau kata sandi tidak sesuai.';
-        } else {
-            try {
-                $pdo = require __DIR__ . '/config/db.php';
-                $clientIp = rate_limit_client_ip();
-                $accountRetryAfter = consume_rate_limit(
-                    $pdo,
-                    'admin-login-account',
-                    $clientIp . "\0" . strtolower($username),
-                    5,
-                    60
-                );
-                $ipRetryAfter = consume_rate_limit($pdo, 'admin-login-ip', $clientIp, 20, 60);
-                $retryAfter = max($accountRetryAfter, $ipRetryAfter);
-
-                if ($retryAfter > 0) {
-                    http_response_code(429);
-                    header('Retry-After: ' . $retryAfter);
-                    $loginError = "Terlalu banyak percobaan masuk. Coba lagi dalam {$retryAfter} detik.";
-                } else {
-                    $statement = $pdo->prepare(
-                        'SELECT id_admin, username, password_hash FROM admins WHERE username = :username'
-                    );
-                    $statement->execute(['username' => $username]);
-                    $admin = $statement->fetch();
-                    if ($admin !== false && password_verify($password, $admin['password_hash'])) {
-                        if (password_needs_rehash($admin['password_hash'], PASSWORD_DEFAULT)) {
-                            $rehash = $pdo->prepare(
-                                'UPDATE admins SET password_hash = :password_hash WHERE id_admin = :id_admin'
-                            );
-                            $rehash->execute([
-                                'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-                                'id_admin' => (int) $admin['id_admin'],
-                            ]);
-                        }
-                        if (!session_regenerate_id(true)) {
-                            throw new RuntimeException('Admin session ID rotation failed.');
-                        }
-                        $_SESSION['admin_id'] = (int) $admin['id_admin'];
-                        $_SESSION['admin_username'] = $admin['username'];
-                        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-                        header('Location: admin.php');
-                        exit;
-                    }
-                    $loginError = 'Nama pengguna atau kata sandi tidak sesuai.';
-                }
-            } catch (PDOException | RuntimeException $exception) {
-                error_log('Smart Kampus admin login failed: ' . $exception->getMessage());
-                $loginError = 'Layanan admin tidak dapat diakses. Periksa koneksi basis data.';
+        $username = trim((string) ($_POST['username'] ?? ''));
+        $password = (string) ($_POST['password'] ?? '');
+        try {
+            $pdo = require __DIR__ . '/config/db.php';
+            $statement = $pdo->prepare(
+                'SELECT id_admin, username, password_hash FROM admins WHERE username = :username'
+            );
+            $statement->execute(['username' => $username]);
+            $admin = $statement->fetch();
+            if ($admin !== false && password_verify($password, $admin['password_hash'])) {
+                session_regenerate_id(true);
+                $_SESSION['admin_id'] = (int) $admin['id_admin'];
+                $_SESSION['admin_username'] = $admin['username'];
+                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                header('Location: admin.php');
+                exit;
             }
+            $loginError = 'Nama pengguna atau kata sandi tidak sesuai.';
+        } catch (PDOException | RuntimeException $exception) {
+            error_log('Smart Kampus admin login failed: ' . $exception->getMessage());
+            $loginError = 'Layanan admin tidak dapat diakses. Periksa koneksi basis data.';
         }
     } elseif (($_POST['action'] ?? '') === 'logout' && is_admin_authenticated()) {
-        destroy_admin_session();
+        unset($_SESSION['admin_id'], $_SESSION['admin_username'], $_SESSION['csrf_token']);
+        session_regenerate_id(true);
         header('Location: admin.php');
         exit;
-    } else {
-        $loginError = 'Permintaan admin tidak valid.';
     }
 }
 
@@ -104,10 +56,10 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
     <meta name="csrf-token" content="<?= $csrfToken ?>">
     <?php endif; ?>
     <title>Admin | Smart Kampus UBB</title>
-    <script src="https://cdn.tailwindcss.com/3.4.17" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K" crossorigin="anonymous"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="assets/accessibility.css?v=4">
     <?php if (is_admin_authenticated()): ?>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <?php endif; ?>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -342,8 +294,8 @@ $escapedLoginError = htmlspecialchars($loginError, ENT_QUOTES, 'UTF-8');
 </div>
 <script src="assets/accessibility.js"></script>
 <?php if (is_admin_authenticated()): ?>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" crossorigin="anonymous"></script>
 <script src="assets/js/admin.js"></script>
 <?php endif; ?>
 </body>

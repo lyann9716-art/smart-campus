@@ -1,18 +1,3 @@
-<?php
-
-declare(strict_types=1);
-
-require_once __DIR__ . '/config/runtime.php';
-if (admin_https_enforced() && !is_https_request()) {
-    http_response_code(403);
-    header('Content-Type: text/plain; charset=utf-8');
-    exit('Aplikasi hanya tersedia melalui HTTPS.');
-}
-
-require_once __DIR__ . '/admin_auth.php';
-header('Cache-Control: no-store');
-$publicCsrfToken = htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8');
-?>
 <!doctype html>
 <html lang="id">
 <head>
@@ -23,14 +8,13 @@ $publicCsrfToken = htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8');
     <link rel="icon" type="image/png" sizes="32x32" href="assets/img/ubb-favicon-32.png?v=3">
     <link rel="shortcut icon" type="image/png" href="assets/img/ubb-favicon-32.png?v=3">
     <link rel="apple-touch-icon" href="assets/img/ubb-apple-touch-icon.png?v=3">
-    <meta name="csrf-token" content="<?= $publicCsrfToken ?>">
     <title>Smart Kampus | UBB</title>
-    <script src="https://cdn.tailwindcss.com/3.4.17" integrity="sha384-igm5BeiBt36UU4gqwWS7imYmelpTsZlQ45FZf+XBn9MuJbn4nQr7yx1yFydocC/K" crossorigin="anonymous"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="assets/accessibility.css?v=4">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
     <link rel="stylesheet" href="assets/css/public.css">
 </head>
 <body>
@@ -261,9 +245,9 @@ $publicCsrfToken = htmlspecialchars(admin_csrf_token(), ENT_QUOTES, 'UTF-8');
         <section class="mt-5"><h3 class="mb-2 text-sm font-bold">Timeline status dan catatan admin</h3><ol id="public-detail-timeline" class="space-y-3 border-l-2 border-emerald-200 pl-4 text-sm"></ol></section>
     </div>
 </dialog>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
-<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js" integrity="sha384-mFKkGiGvT5vo1fEyGCD3hshDdKmW3wzXW/x+fWriYJArD0R3gawT6lMvLboM22c0" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
 <script src="assets/accessibility.js"></script>
 <script src="assets/js/public.js"></script>
 </body>

@@ -5,8 +5,8 @@ declare(strict_types=1);
 require __DIR__ . '/bootstrap.php';
 require_method('GET');
 
-$reportId = request_string_field($_GET, 'id_laporan');
-if ($reportId === null || $reportId === '' || strlen($reportId) > 10) {
+$reportId = trim((string) ($_GET['id_laporan'] ?? ''));
+if ($reportId === '' || strlen($reportId) > 10) {
     json_response(['error' => 'ID laporan tidak valid.'], 422);
 }
 

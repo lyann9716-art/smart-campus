@@ -15,19 +15,19 @@ $pdo = database();
 
 function facility_input(array $body): array
 {
-    $name = request_string_field($body, 'jenis_fasilitas');
-    $condition = request_string_field($body, 'kondisi');
-    $buildingId = request_string_field($body, 'id_gedung');
+    $name = trim((string) ($body['jenis_fasilitas'] ?? ''));
+    $condition = trim((string) ($body['kondisi'] ?? ''));
+    $buildingId = trim((string) ($body['id_gedung'] ?? ''));
     $latitude = $body['latitude'] ?? null;
     $longitude = $body['longitude'] ?? null;
 
-    if ($name === null || $name === '' || mb_strlen($name, 'UTF-8') > 100) {
+    if ($name === '' || strlen($name) > 100) {
         json_response(['error' => 'Nama fasilitas wajib diisi dan maksimal 100 karakter.'], 422);
     }
-    if ($condition === null || !in_array($condition, ['Baik', 'Rusak'], true)) {
+    if (!in_array($condition, ['Baik', 'Rusak'], true)) {
         json_response(['error' => 'Kondisi fasilitas harus Baik atau Rusak.'], 422);
     }
-    if ($buildingId === null || $buildingId === '' || strlen($buildingId) > 10) {
+    if ($buildingId === '' || strlen($buildingId) > 10) {
         json_response(['error' => 'Gedung yang dipilih tidak valid.'], 422);
     }
     if (!is_numeric($latitude) || !is_numeric($longitude)) {
@@ -77,14 +77,10 @@ try {
         json_response(['buildings' => $buildings, 'facilities' => $facilities]);
     }
 
-    $contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
-    if (!str_starts_with($contentType, 'application/json')) {
-        json_response(['error' => 'Gunakan application/json untuk mengubah fasilitas.'], 415);
-    }
     $body = read_json_body();
     if ($method === 'DELETE') {
-        $facilityId = request_string_field($body, 'id_fasilitas');
-        if ($facilityId === null || $facilityId === '' || strlen($facilityId) > 10) {
+        $facilityId = trim((string) ($body['id_fasilitas'] ?? ''));
+        if ($facilityId === '' || strlen($facilityId) > 10) {
             json_response(['error' => 'ID fasilitas tidak valid.'], 422);
         }
         $delete = $pdo->prepare('DELETE FROM fasilitas_aksesibel WHERE id_fasilitas = :id_fasilitas');
@@ -127,8 +123,8 @@ try {
         json_response(['message' => 'Fasilitas berhasil ditambahkan.', 'id_fasilitas' => $facilityId], 201);
     }
 
-    $facilityId = request_string_field($body, 'id_fasilitas');
-    if ($facilityId === null || $facilityId === '' || strlen($facilityId) > 10) {
+    $facilityId = trim((string) ($body['id_fasilitas'] ?? ''));
+    if ($facilityId === '' || strlen($facilityId) > 10) {
         json_response(['error' => 'ID fasilitas tidak valid.'], 422);
     }
     $exists = $pdo->prepare('SELECT 1 FROM fasilitas_aksesibel WHERE id_fasilitas = :id_fasilitas');

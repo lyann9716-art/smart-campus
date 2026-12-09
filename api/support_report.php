@@ -4,29 +4,24 @@ declare(strict_types=1);
 
 require __DIR__ . '/bootstrap.php';
 require_method('POST');
-$contentType = strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? ''));
-if (!str_starts_with($contentType, 'application/json')) {
-    json_response(['error' => 'Gunakan application/json untuk mengirim dukungan.'], 415);
-}
-require_public_write();
 $body = read_json_body();
-$reportId = request_string_field($body, 'id_laporan');
-$browserToken = request_string_field($body, 'token_browser');
+$reportId = trim((string) ($body['id_laporan'] ?? ''));
+$browserToken = trim((string) ($body['token_browser'] ?? ''));
 
-if ($reportId === null || $reportId === '' || strlen($reportId) > 10) {
+if ($reportId === '' || strlen($reportId) > 10) {
     json_response(['error' => 'ID laporan tidak valid.'], 422);
 }
-if ($browserToken === null || !preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
+if (!preg_match('/^[a-f0-9]{64}$/', $browserToken)) {
     json_response(['error' => 'Token browser tidak valid. Muat ulang halaman dan coba lagi.'], 422);
 }
 
-$pdo = database();
-$clientIp = rate_limit_client_ip();
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
 $sessionHash = hash('sha256', session_id());
+$clientIp = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 $ipHash = filter_var($clientIp, FILTER_VALIDATE_IP) ? hash('sha256', $clientIp) : null;
-enforce_rate_limit($pdo, 'support-ip-minute', $clientIp, 30, 60);
-enforce_rate_limit($pdo, 'support-ip-hour', $clientIp, 120, 3600);
-enforce_rate_limit($pdo, 'support-session-minute', $sessionHash, 10, 60);
+$pdo = database();
 
 try {
     $pdo->beginTransaction();
